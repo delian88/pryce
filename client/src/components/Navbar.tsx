@@ -1,0 +1,279 @@
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Menu, X, ChevronDown, Phone, ArrowRight, Sparkles } from 'lucide-react';
+import { coreSolutions } from '../data/content';
+
+interface NavbarProps {
+  onOpenEvaluation: () => void;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [solutionsDropdown, setSolutionsDropdown] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 20);
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Close mobile menu on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setSolutionsDropdown(false);
+  }, [location.pathname]);
+
+  return (
+    <>
+      {/* Top micro-bar */}
+      <div className="bg-pryce-dark text-slate-300 text-xs py-2 px-4 sm:px-8 border-b border-white/10 hidden md:block">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <div className="flex items-center space-x-6">
+            <span className="flex items-center space-x-2">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Global Multilingual Operations: Available 24/7</span>
+            </span>
+            <span className="text-slate-400">|</span>
+            <span>Agile Outsourcing & Revenue Acceleration</span>
+          </div>
+          <div className="flex items-center space-x-6">
+            <a href="tel:+18005827923" className="flex items-center space-x-1.5 hover:text-pryce-cyan transition-colors">
+              <Phone className="w-3.5 h-3.5 text-pryce-cyan" />
+              <span>+1 (800) 582-7923</span>
+            </a>
+            <span className="text-slate-400">|</span>
+            <a href="mailto:info@pryceintercontinental.com" className="hover:text-pryce-cyan transition-colors">
+              info@pryceintercontinental.com
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Main sticky navigation */}
+      <header
+        className={`sticky top-0 z-50 transition-all duration-300 ${
+          isScrolled
+            ? 'bg-white/95 backdrop-blur-md shadow-soft py-3'
+            : 'bg-white py-5 border-b border-slate-100'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between">
+            {/* Logo */}
+            <Link to="/" className="flex items-center space-x-3 group">
+              <div className="relative w-10 h-10 rounded-xl overflow-hidden shadow-md flex items-center justify-center bg-pryce-navy group-hover:scale-105 transition-transform duration-300">
+                <img
+                  src="/assets/favicon-128x128.png"
+                  alt="Pryce Emblem"
+                  className="w-8 h-8 object-contain"
+                />
+              </div>
+              <div className="flex flex-col">
+                <span className="text-2xl font-black font-display tracking-tight text-pryce-navy leading-none">
+                  Pryce
+                </span>
+                <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase mt-0.5">
+                  Intercontinental
+                </span>
+              </div>
+            </Link>
+
+            {/* Desktop Navigation Links */}
+            <nav className="hidden lg:flex items-center space-x-8">
+              <Link
+                to="/"
+                className={`text-sm font-semibold transition-colors ${
+                  location.pathname === '/'
+                    ? 'text-pryce-blue font-bold'
+                    : 'text-slate-700 hover:text-pryce-blue'
+                }`}
+              >
+                Home
+              </Link>
+
+              {/* Solutions Dropdown */}
+              <div
+                className="relative"
+                onMouseEnter={() => setSolutionsDropdown(true)}
+                onMouseLeave={() => setSolutionsDropdown(false)}
+              >
+                <button
+                  className={`flex items-center space-x-1.5 text-sm font-semibold transition-colors py-2 ${
+                    location.pathname.startsWith('/services')
+                      ? 'text-pryce-blue font-bold'
+                      : 'text-slate-700 hover:text-pryce-blue'
+                  }`}
+                >
+                  <span>Solutions</span>
+                  <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-pryce-blue transition-transform" />
+                </button>
+
+                {solutionsDropdown && (
+                  <div className="absolute top-full left-0 w-80 bg-white rounded-2xl shadow-card border border-slate-100 p-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1 mb-1">
+                      Commercial & CX Offerings
+                    </div>
+                    {coreSolutions.map((solution) => (
+                      <Link
+                        key={solution.id}
+                        to={solution.slug}
+                        className="flex flex-col p-2.5 rounded-xl hover:bg-slate-50 transition-colors group"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-bold text-slate-800 group-hover:text-pryce-blue transition-colors">
+                            {solution.title}
+                          </span>
+                          {solution.badge && (
+                            <span className="text-[10px] font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                              {solution.badge}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs text-slate-500 line-clamp-1 mt-0.5">
+                          {solution.summary}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <a
+                href="/#why-partner"
+                className="text-sm font-semibold text-slate-700 hover:text-pryce-blue transition-colors"
+              >
+                Why Pryce
+              </a>
+
+              <Link
+                to="/about"
+                className={`text-sm font-semibold transition-colors ${
+                  location.pathname === '/about'
+                    ? 'text-pryce-blue font-bold'
+                    : 'text-slate-700 hover:text-pryce-blue'
+                }`}
+              >
+                About Us
+              </Link>
+
+              <a
+                href="/#insights"
+                className="text-sm font-semibold text-slate-700 hover:text-pryce-blue transition-colors"
+              >
+                Insights
+              </a>
+
+              <Link
+                to="/contact"
+                className={`text-sm font-semibold transition-colors ${
+                  location.pathname === '/contact'
+                    ? 'text-pryce-blue font-bold'
+                    : 'text-slate-700 hover:text-pryce-blue'
+                }`}
+              >
+                Contact
+              </Link>
+            </nav>
+
+            {/* Desktop Action Buttons */}
+            <div className="hidden lg:flex items-center space-x-4">
+              <button
+                onClick={onOpenEvaluation}
+                className="inline-flex items-center space-x-2 text-sm font-bold bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5"
+              >
+                <Sparkles className="w-4 h-4 text-pryce-cyan animate-pulse" />
+                <span>Get Free Evaluation</span>
+              </button>
+            </div>
+
+            {/* Mobile hamburger button */}
+            <div className="lg:hidden flex items-center space-x-3">
+              <button
+                onClick={onOpenEvaluation}
+                className="text-xs font-bold bg-pryce-navy text-white px-3 py-2 rounded-lg"
+              >
+                Evaluation
+              </button>
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="p-2 text-slate-700 hover:text-pryce-navy focus:outline-none"
+                aria-label="Toggle navigation menu"
+              >
+                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Slide-down Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden bg-white border-b border-slate-200 px-4 pt-3 pb-6 space-y-4 shadow-lg animate-in fade-in duration-200">
+            <div className="flex flex-col space-y-2">
+              <Link
+                to="/"
+                className="px-3 py-2 text-base font-semibold text-slate-800 rounded-lg hover:bg-slate-50"
+              >
+                Home
+              </Link>
+              <Link
+                to="/about"
+                className="px-3 py-2 text-base font-semibold text-slate-800 rounded-lg hover:bg-slate-50"
+              >
+                About Us
+              </Link>
+
+              <div className="px-3 py-2">
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">
+                  Our Solutions
+                </span>
+                <div className="space-y-1.5 pl-2 border-l-2 border-slate-200">
+                  {coreSolutions.map((solution) => (
+                    <Link
+                      key={solution.id}
+                      to={solution.slug}
+                      className="block py-1.5 text-sm font-medium text-slate-700 hover:text-pryce-blue"
+                    >
+                      {solution.title}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <a
+                href="/#why-partner"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 text-base font-semibold text-slate-800 rounded-lg hover:bg-slate-50"
+              >
+                Why Partner With Pryce
+              </a>
+
+              <Link
+                to="/contact"
+                className="px-3 py-2 text-base font-semibold text-slate-800 rounded-lg hover:bg-slate-50"
+              >
+                Contact Us
+              </Link>
+            </div>
+
+            <div className="pt-2">
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenEvaluation();
+                }}
+                className="w-full flex items-center justify-center space-x-2 text-sm font-bold bg-pryce-navy text-white px-5 py-3 rounded-xl shadow-md"
+              >
+                <Sparkles className="w-4 h-4 text-pryce-cyan" />
+                <span>Get a Free Evaluation</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+    </>
+  );
+};

@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply font-body text-slate-800 bg-white antialiased overflow-x-hidden;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display tracking-tight text-pryce-navy;
+  }
+}
+
+/* Custom glowing badge & gradients */
+.gradient-text {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-pryce-navy via-pryce-blue to-pryce-cyan;
+}
+
+.gradient-bg-hero {
+  background: radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.15) 0%, transparent 45%),
+              radial-gradient(circle at 10% 80%, rgba(39, 41, 115, 0.08) 0%, transparent 40%),
+              #ffffff;
+}
+
+.gradient-dark-banner {
+  background: linear-gradient(135deg, #1b1d52 0%, #272973 60%, #151846 100%);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 244, 0.8);
+}
+
+.glass-dark {
+  background: rgba(27, 29, 82, 0.75);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #272973;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #1b1d52;
+}

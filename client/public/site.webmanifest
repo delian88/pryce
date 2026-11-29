@@ -1,0 +1,19 @@
+{
+  "name": "Pryce Intercontinental Services Ltd",
+  "short_name": "Pryce",
+  "icons": [
+    {
+      "src": "/assets/favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/favicon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#272973",
+  "background_color": "#272973",
+  "display": "standalone"
+}
