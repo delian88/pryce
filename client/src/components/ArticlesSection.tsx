@@ -38,7 +38,7 @@ export const ArticlesSection: React.FC = () => {
           {blogArticles.map((art) => (
             <article
               key={art.id}
-              className="bg-slate-50/70 hover:bg-white rounded-3xl p-8 border border-slate-200/80 hover:border-pryce-blue/40 shadow-xs hover:shadow-card transition-all duration-300 flex flex-col justify-between group"
+              className="bg-slate-50/70 hover:bg-white rounded-3xl p-5 sm:p-8 border border-slate-200/80 hover:border-pryce-blue/40 shadow-xs hover:shadow-card transition-all duration-300 flex flex-col justify-between group"
             >
               <div>
                 <div className="flex items-center justify-between text-xs text-slate-400 font-semibold mb-4">

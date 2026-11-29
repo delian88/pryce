@@ -46,62 +46,62 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
         </div>
 
         {/* Tab Navigation Pill Bar matching Elementor JetTabs */}
-        <div className="flex flex-wrap items-center justify-center gap-3 mb-12">
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-10 sm:mb-12">
           <button
             onClick={() => setActiveTab('marketing')}
-            className={`flex items-center space-x-2.5 px-6 py-3 rounded-2xl text-sm font-bold transition-all duration-200 ${
+            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${
               activeTab === 'marketing'
                 ? 'bg-pryce-navy text-white shadow-card scale-105'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <Megaphone className="w-4 h-4 text-pryce-cyan" />
+            <Megaphone className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-pryce-cyan shrink-0" />
             <span>Marketing Outsourcing</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/30 text-cyan-200">
+            <span className="text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-500/30 text-cyan-200">
               Flagship
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab('salesReps')}
-            className={`flex items-center space-x-2.5 px-6 py-3 rounded-2xl text-sm font-bold transition-all duration-200 ${
+            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${
               activeTab === 'salesReps'
                 ? 'bg-pryce-navy text-white shadow-card scale-105'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <Users className="w-4 h-4 text-pryce-cyan" />
+            <Users className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-pryce-cyan shrink-0" />
             <span>Sales Reps & BDRs</span>
           </button>
 
           <button
             onClick={() => setActiveTab('cx')}
-            className={`flex items-center space-x-2.5 px-6 py-3 rounded-2xl text-sm font-bold transition-all duration-200 ${
+            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${
               activeTab === 'cx'
                 ? 'bg-pryce-navy text-white shadow-card scale-105'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <Headphones className="w-4 h-4 text-pryce-cyan" />
+            <Headphones className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-pryce-cyan shrink-0" />
             <span>Omnichannel CX & Retention</span>
           </button>
 
           <button
             onClick={() => setActiveTab('consulting')}
-            className={`flex items-center space-x-2.5 px-6 py-3 rounded-2xl text-sm font-bold transition-all duration-200 ${
+            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${
               activeTab === 'consulting'
                 ? 'bg-pryce-navy text-white shadow-card scale-105'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <Compass className="w-4 h-4 text-pryce-cyan" />
+            <Compass className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-pryce-cyan shrink-0" />
             <span>Commercial & CX Consulting</span>
           </button>
         </div>
 
         {/* Tab 1: Marketing Outsourcing */}
         {activeTab === 'marketing' && (
-          <div className="bg-slate-50 rounded-3xl p-8 sm:p-12 border border-slate-200/80 shadow-soft animate-in fade-in duration-300">
+          <div className="bg-slate-50 rounded-3xl p-5 sm:p-12 border border-slate-200/80 shadow-soft animate-in fade-in duration-300">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <div className="lg:col-span-5 space-y-6">
                 <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-100 text-pryce-blue text-xs font-bold">
@@ -159,7 +159,7 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
 
         {/* Tab 2: Sales Reps & BDRs */}
         {activeTab === 'salesReps' && (
-          <div className="bg-slate-50 rounded-3xl p-8 sm:p-12 border border-slate-200/80 shadow-soft animate-in fade-in duration-300">
+          <div className="bg-slate-50 rounded-3xl p-5 sm:p-12 border border-slate-200/80 shadow-soft animate-in fade-in duration-300">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <div className="lg:col-span-5 space-y-6">
                 <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-100 text-sky-800 text-xs font-bold">
@@ -228,7 +228,7 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
 
         {/* Tab 3: Omnichannel CX */}
         {activeTab === 'cx' && (
-          <div className="bg-slate-50 rounded-3xl p-8 sm:p-12 border border-slate-200/80 shadow-soft animate-in fade-in duration-300">
+          <div className="bg-slate-50 rounded-3xl p-5 sm:p-12 border border-slate-200/80 shadow-soft animate-in fade-in duration-300">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <div className="lg:col-span-5 space-y-6">
                 <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
@@ -293,7 +293,7 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
 
         {/* Tab 4: Commercial & CX Consulting */}
         {activeTab === 'consulting' && (
-          <div className="bg-slate-50 rounded-3xl p-8 sm:p-12 border border-slate-200/80 shadow-soft animate-in fade-in duration-300">
+          <div className="bg-slate-50 rounded-3xl p-5 sm:p-12 border border-slate-200/80 shadow-soft animate-in fade-in duration-300">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <div className="lg:col-span-5 space-y-6">
                 <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-bold">

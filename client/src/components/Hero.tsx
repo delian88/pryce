@@ -34,19 +34,19 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
             </div>
 
             {/* Main Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.12]">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.14] break-words">
               Your Agile Outsourcing &{' '}
               <span className="gradient-text">Customer Experience</span> Partner
             </h1>
 
             {/* Sub-headline strictly incorporating the user's About Us content */}
-            <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-normal max-w-2xl">
+            <p className="text-sm sm:text-lg text-slate-600 leading-relaxed font-normal max-w-2xl">
               Pryce Intercontinental Services Ltd (Pryce) is an agile outsourcing and customer experience partner built for modern enterprises. We help ambitious organizations streamline operations, reduce overhead, and accelerate revenue through dedicated multilingual teams and data-driven workflows.
             </p>
 
-            <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 max-w-2xl">
-              <p className="text-sm text-slate-700 font-medium leading-normal flex items-start space-x-2.5">
-                <CheckCircle2 className="w-5 h-5 text-pryce-blue shrink-0 mt-0.5" />
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 max-w-2xl">
+              <p className="text-xs sm:text-sm text-slate-700 font-medium leading-normal flex items-start space-x-2.5">
+                <CheckCircle2 className="w-4 sm:w-5 h-4 sm:h-5 text-pryce-blue shrink-0 mt-0.5" />
                 <span>
                   Acting as a seamless extension of your internal structure, Pryce transforms customer touchpoints and sales pipelines into measurable competitive advantages.
                 </span>
@@ -57,33 +57,33 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center space-y-3 sm:space-y-0 sm:space-x-4">
               <button
                 onClick={onOpenEvaluation}
-                className="inline-flex items-center justify-center space-x-2.5 bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white font-bold text-base px-7 py-4 rounded-xl shadow-card hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5"
+                className="w-full sm:w-auto inline-flex items-center justify-center space-x-2.5 bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white font-bold text-sm sm:text-base px-6 sm:px-7 py-3.5 sm:py-4 rounded-xl shadow-card hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5 text-center"
               >
                 <span>Get a Free Evaluation</span>
-                <ArrowRight className="w-5 h-5 text-pryce-cyan" />
+                <ArrowRight className="w-4 sm:w-5 h-4 sm:h-5 text-pryce-cyan" />
               </button>
 
               <a
                 href="#solutions-grid"
-                className="inline-flex items-center justify-center space-x-2 bg-white hover:bg-slate-50 text-slate-800 font-bold text-base px-6 py-4 rounded-xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all duration-200"
+                className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm sm:text-base px-5 sm:px-6 py-3.5 sm:py-4 rounded-xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all duration-200 text-center"
               >
                 <span>Explore Solutions</span>
               </a>
             </div>
 
             {/* Trust highlights */}
-            <div className="pt-4 grid grid-cols-3 gap-4 border-t border-slate-200/70 max-w-xl">
+            <div className="pt-4 grid grid-cols-3 gap-2 sm:gap-4 border-t border-slate-200/70 max-w-xl">
               <div className="flex flex-col">
-                <span className="text-2xl font-black text-pryce-navy font-display">98.5%</span>
-                <span className="text-xs text-slate-500 font-medium">Client Retention</span>
+                <span className="text-xl sm:text-2xl font-black text-pryce-navy font-display">98.5%</span>
+                <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Client Retention</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-2xl font-black text-pryce-blue font-display">3.4x</span>
-                <span className="text-xs text-slate-500 font-medium">Pipeline Velocity</span>
+                <span className="text-xl sm:text-2xl font-black text-pryce-blue font-display">3.4x</span>
+                <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Pipeline Velocity</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-2xl font-black text-pryce-navy font-display">24/7</span>
-                <span className="text-xs text-slate-500 font-medium">Multilingual SLA</span>
+                <span className="text-xl sm:text-2xl font-black text-pryce-navy font-display">24/7</span>
+                <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Multilingual SLA</span>
               </div>
             </div>
           </div>
@@ -124,8 +124,8 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
                 </div>
               </div>
 
-              {/* Floating Card 1: Marketing-Led Growth (Top Left) */}
-              <div className="absolute -top-6 -left-6 bg-white/95 backdrop-blur-md p-3.5 rounded-2xl shadow-card border border-slate-100 flex items-center space-x-3 max-w-[220px] animate-float">
+              {/* Floating Card 1: Marketing-Led Growth (Top Left - safe on mobile/foldables) */}
+              <div className="hidden sm:flex absolute -top-6 -left-6 bg-white/95 backdrop-blur-md p-3.5 rounded-2xl shadow-card border border-slate-100 items-center space-x-3 max-w-[220px] animate-float">
                 <div className="w-10 h-10 rounded-xl bg-blue-50 text-pryce-blue flex items-center justify-center shrink-0">
                   <TrendingUp className="w-5 h-5" />
                 </div>
@@ -139,8 +139,8 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
                 </div>
               </div>
 
-              {/* Floating Card 2: BDR & Sales Rep Squads (Bottom Right) */}
-              <div className="absolute -bottom-6 -right-6 bg-white/95 backdrop-blur-md p-3.5 rounded-2xl shadow-card border border-slate-100 flex items-center space-x-3 max-w-[230px] animate-float-slow">
+              {/* Floating Card 2: BDR & Sales Rep Squads (Bottom Right - safe on mobile/foldables) */}
+              <div className="hidden sm:flex absolute -bottom-6 -right-6 bg-white/95 backdrop-blur-md p-3.5 rounded-2xl shadow-card border border-slate-100 items-center space-x-3 max-w-[230px] animate-float-slow">
                 <div className="w-10 h-10 rounded-xl bg-cyan-50 text-sky-600 flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5" />
                 </div>

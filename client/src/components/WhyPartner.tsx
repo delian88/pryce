@@ -25,7 +25,7 @@ export const WhyPartner: React.FC = () => {
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
           <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-xs font-bold text-pryce-navy uppercase tracking-wider">
-            <img src="/assets/stars-1.png" alt="Star badge" className="w-4 h-4 object-contain inline-block" />
+            <span className="inline-block w-2 h-2 rounded-full bg-pryce-blue"></span>
             <span>Benefits of Partnering With Us</span>
           </div>
           
@@ -39,13 +39,13 @@ export const WhyPartner: React.FC = () => {
         </div>
 
         {/* 4 Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-8">
           {whyPartnerItems.map((item, idx) => {
             const numAsset = numberAssetMap[item.number];
             return (
               <div
                 key={item.id}
-                className="group relative bg-slate-50/70 hover:bg-white rounded-3xl p-8 border border-slate-200/80 hover:border-pryce-blue/40 shadow-xs hover:shadow-card transition-all duration-300 transform hover:-translate-y-1.5 flex flex-col justify-between"
+                className="group relative bg-slate-50/70 hover:bg-white rounded-3xl p-5 sm:p-8 border border-slate-200/80 hover:border-pryce-blue/40 shadow-xs hover:shadow-card transition-all duration-300 transform hover:-translate-y-1.5 flex flex-col justify-between"
               >
                 {/* Top Row: Icon & Graphic Number Badge */}
                 <div>
@@ -87,7 +87,7 @@ export const WhyPartner: React.FC = () => {
         </div>
 
         {/* Feature highlight banner beneath cards */}
-        <div className="mt-14 p-8 rounded-3xl bg-gradient-to-r from-pryce-dark via-pryce-navy to-pryce-blue text-white shadow-xl relative overflow-hidden">
+        <div className="mt-14 p-5 sm:p-8 rounded-3xl bg-gradient-to-r from-pryce-dark via-pryce-navy to-pryce-blue text-white shadow-xl relative overflow-hidden">
           <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="space-y-2 text-center lg:text-left">
               <span className="text-xs font-bold uppercase tracking-wider text-pryce-cyan">

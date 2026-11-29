@@ -70,13 +70,13 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-pryce-deep/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="relative bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-pryce-deep/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+      <div className="relative bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header gradient banner */}
-        <div className="bg-gradient-to-r from-pryce-navy via-pryce-blue to-pryce-cyan px-6 py-6 text-white relative">
+        <div className="bg-gradient-to-r from-pryce-navy via-pryce-blue to-pryce-cyan px-4 sm:px-6 py-5 sm:py-6 text-white relative">
           <button
             onClick={onClose}
-            className="absolute top-5 right-5 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full p-1.5 transition-colors"
+            className="absolute top-4 sm:top-5 right-4 sm:right-5 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full p-1.5 transition-colors"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -85,7 +85,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
             <Sparkles className="w-3.5 h-3.5 text-cyan-200" />
             <span>Complimentary Assessment</span>
           </div>
-          <h3 className="text-2xl font-bold font-display text-white">
+          <h3 className="text-xl sm:text-2xl font-bold font-display text-white pr-8">
             Get a Free Commercial & CX Evaluation
           </h3>
           <p className="text-xs text-white/85 mt-1 leading-relaxed">
@@ -120,7 +120,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4">
             {errorMsg && (
               <div className="bg-rose-50 text-rose-700 p-3 rounded-xl text-xs font-medium border border-rose-200">
                 {errorMsg}

@@ -65,10 +65,10 @@ export const ContactSection: React.FC = () => {
           
           {/* Left Column: Contact Cards */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="bg-pryce-navy text-white rounded-3xl p-8 shadow-card relative overflow-hidden">
+            <div className="bg-pryce-navy text-white rounded-3xl p-5 sm:p-8 shadow-card relative overflow-hidden">
               <div className="absolute top-0 right-0 w-48 h-48 bg-pryce-cyan/10 rounded-full blur-2xl pointer-events-none"></div>
 
-              <h3 className="text-2xl font-bold font-display text-white mb-6">
+              <h3 className="text-xl sm:text-2xl font-bold font-display text-white mb-6">
                 Global Operations Center
               </h3>
 
@@ -159,7 +159,7 @@ export const ContactSection: React.FC = () => {
           </div>
 
           {/* Right Column: Contact Form */}
-          <div className="lg:col-span-7 bg-white rounded-3xl p-8 sm:p-10 shadow-soft border border-slate-200/80">
+          <div className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-10 shadow-soft border border-slate-200/80">
             {submitted ? (
               <div className="py-12 text-center space-y-4">
                 <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">

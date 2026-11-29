@@ -24,7 +24,7 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
               <span>Flagship Commercial Offering</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
               {marketingOutsourcingDetail.headline}
             </h1>
 
@@ -66,7 +66,7 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-8">
             {marketingOutsourcingDetail.whatWeDeliver.map((item, idx) => (
               <div
                 key={idx}
@@ -95,7 +95,7 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
       <section className="py-16 bg-slate-50 border-y border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-soft">
+            <div className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-200 shadow-soft">
               <div className="text-xs font-bold text-pryce-blue uppercase mb-2">Tier 1: Growth Launch</div>
               <h4 className="text-xl font-bold font-display text-pryce-navy mb-3">Targeted Acquisition Squad</h4>
               <p className="text-xs text-slate-600 mb-6 leading-relaxed">
@@ -115,7 +115,7 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
               </button>
             </div>
 
-            <div className="bg-gradient-to-br from-pryce-navy to-pryce-dark text-white p-8 rounded-3xl border border-blue-400/30 shadow-card">
+            <div className="bg-gradient-to-br from-pryce-navy to-pryce-dark text-white p-5 sm:p-8 rounded-3xl border border-blue-400/30 shadow-card">
               <div className="text-xs font-bold text-pryce-cyan uppercase mb-2">Tier 2: Full-Funnel Engine</div>
               <h4 className="text-xl font-bold font-display text-white mb-3">Complete Marketing Department</h4>
               <p className="text-xs text-slate-300 mb-6 leading-relaxed">
@@ -135,7 +135,7 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
               </button>
             </div>
 
-            <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-soft">
+            <div className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-200 shadow-soft">
               <div className="text-xs font-bold text-pryce-blue uppercase mb-2">Tier 3: Enterprise Scale</div>
               <h4 className="text-xl font-bold font-display text-pryce-navy mb-3">Multinational Expansion</h4>
               <p className="text-xs text-slate-600 mb-6 leading-relaxed">
@@ -161,7 +161,7 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
       {/* CTA Banner */}
       <section className="py-20 bg-white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="p-10 rounded-3xl bg-gradient-to-r from-pryce-dark via-pryce-navy to-pryce-blue text-white text-center space-y-6 shadow-xl">
+          <div className="p-6 sm:p-10 rounded-3xl bg-gradient-to-r from-pryce-dark via-pryce-navy to-pryce-blue text-white text-center space-y-6 shadow-xl">
             <h3 className="text-3xl font-black font-display text-white">
               Stop Paying In-House Overhead for Slow Results
             </h3>

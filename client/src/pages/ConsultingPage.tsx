@@ -24,7 +24,7 @@ export const ConsultingPage: React.FC<Props> = ({ onOpenEvaluation }) => {
               <span>Revenue Operations & Advisory</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
               {consultingDetail.headline}
             </h1>
 
@@ -66,7 +66,7 @@ export const ConsultingPage: React.FC<Props> = ({ onOpenEvaluation }) => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-8">
             {consultingDetail.advisoryScope.map((item, idx) => (
               <div
                 key={idx}
@@ -127,7 +127,7 @@ export const ConsultingPage: React.FC<Props> = ({ onOpenEvaluation }) => {
       {/* CTA */}
       <section className="py-20 bg-white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="p-10 rounded-3xl bg-gradient-to-r from-pryce-dark via-pryce-navy to-purple-900 text-white space-y-6 shadow-xl text-center">
+          <div className="p-6 sm:p-10 rounded-3xl bg-gradient-to-r from-pryce-dark via-pryce-navy to-purple-900 text-white space-y-6 shadow-xl text-center">
             <h3 className="text-3xl font-black font-display text-white">
               Diagnose Bottlenecks Before Spending More on Acquisition
             </h3>

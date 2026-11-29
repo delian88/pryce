@@ -32,7 +32,7 @@ export const CoreSolutionsGrid: React.FC = () => {
         </div>
 
         {/* 5 Cards Grid: Top 2 large cards, bottom 3 balanced cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-8">
           
           {/* Card 1: Marketing Outsourcing (Flagship Offering) */}
           {coreSolutions.map((item, idx) => {
@@ -40,7 +40,7 @@ export const CoreSolutionsGrid: React.FC = () => {
             return (
               <div
                 key={item.id}
-                className={`relative rounded-3xl p-8 transition-all duration-300 flex flex-col justify-between ${
+                className={`relative rounded-3xl p-5 sm:p-8 transition-all duration-300 flex flex-col justify-between ${
                   isFlagship
                     ? 'bg-gradient-to-br from-pryce-navy via-pryce-dark to-[#131640] text-white shadow-card hover:shadow-2xl md:col-span-2 lg:col-span-1 border border-blue-400/30'
                     : 'bg-white text-slate-800 shadow-soft hover:shadow-card border border-slate-200/80 hover:border-pryce-blue/40'

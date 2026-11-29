@@ -38,8 +38,8 @@ export const Footer: React.FC = () => {
       {/* Subtle background glow */}
       <div className="absolute top-0 right-0 w-96 h-96 bg-pryce-blue/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12 pb-14 border-b border-white/10">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 relative z-10">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 sm:gap-12 pb-14 border-b border-white/10">
           {/* Brand Column */}
           <div className="lg:col-span-2 space-y-5">
             <Link to="/" className="flex items-center space-x-3 group">
@@ -189,7 +189,7 @@ export const Footer: React.FC = () => {
           <div>
             © {siteMetadata.year} Pryce Intercontinental Services Ltd. All Rights Reserved.
           </div>
-          <div className="flex space-x-6">
+          <div className="flex flex-wrap gap-x-4 gap-y-2 pt-2 md:pt-0">
             <span className="hover:text-slate-400 cursor-pointer">Terms & Conditions</span>
             <span className="hover:text-slate-400 cursor-pointer">Privacy Policy</span>
             <span className="hover:text-slate-400 cursor-pointer">Cookie Policy</span>

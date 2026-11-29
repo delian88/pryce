@@ -61,22 +61,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
             : 'bg-white py-5 border-b border-slate-100'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
             {/* Logo */}
-            <Link to="/" className="flex items-center space-x-3 group">
-              <div className="relative w-10 h-10 rounded-xl overflow-hidden shadow-md flex items-center justify-center bg-pryce-navy group-hover:scale-105 transition-transform duration-300">
+            <Link to="/" className="flex items-center space-x-2 sm:space-x-3 group min-w-0">
+              <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden shadow-md flex items-center justify-center bg-pryce-navy group-hover:scale-105 transition-transform duration-300 shrink-0">
                 <img
                   src="/assets/favicon-128x128.png"
                   alt="Pryce Emblem"
-                  className="w-8 h-8 object-contain"
+                  className="w-7 h-7 sm:w-8 sm:h-8 object-contain"
                 />
               </div>
-              <div className="flex flex-col">
-                <span className="text-2xl font-black font-display tracking-tight text-pryce-navy leading-none">
+              <div className="flex flex-col min-w-0">
+                <span className="text-xl sm:text-2xl font-black font-display tracking-tight text-pryce-navy leading-none">
                   Pryce
                 </span>
-                <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase mt-0.5">
+                <span className="text-[9px] sm:text-[10px] font-semibold tracking-wider text-slate-500 uppercase mt-0.5 truncate">
                   Intercontinental
                 </span>
               </div>
@@ -191,19 +191,19 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
             </div>
 
             {/* Mobile hamburger button */}
-            <div className="lg:hidden flex items-center space-x-3">
+            <div className="lg:hidden flex items-center space-x-1.5 sm:space-x-3 shrink-0">
               <button
                 onClick={onOpenEvaluation}
-                className="text-xs font-bold bg-pryce-navy text-white px-3 py-2 rounded-lg"
+                className="text-[11px] sm:text-xs font-bold bg-pryce-navy text-white px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg"
               >
                 Evaluation
               </button>
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 text-slate-700 hover:text-pryce-navy focus:outline-none"
+                className="p-1.5 sm:p-2 text-slate-700 hover:text-pryce-navy focus:outline-none"
                 aria-label="Toggle navigation menu"
               >
-                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                {mobileMenuOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" />}
               </button>
             </div>
           </div>

@@ -24,7 +24,7 @@ export const SalesRepOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) =
               <span>Dedicated Outbound Sales Talent</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
               {salesRepOutsourcingDetail.headline}
             </h1>
 
@@ -66,7 +66,7 @@ export const SalesRepOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) =
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-8">
             {salesRepOutsourcingDetail.coreCapabilities.map((item, idx) => (
               <div
                 key={idx}
@@ -99,11 +99,11 @@ export const SalesRepOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) =
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-8">
             {salesRepOutsourcingDetail.keyOutcomes.map((outcome, idx) => (
               <div
                 key={idx}
-                className="bg-white p-8 rounded-3xl border border-slate-200 shadow-soft flex flex-col justify-between"
+                className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-200 shadow-soft flex flex-col justify-between"
               >
                 <div>
                   <div className="w-12 h-12 rounded-2xl bg-blue-50 text-pryce-blue flex items-center justify-center mb-4">
@@ -125,7 +125,7 @@ export const SalesRepOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) =
       {/* Workflow Integration Details */}
       <section className="py-20 bg-white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="p-10 rounded-3xl bg-gradient-to-r from-pryce-dark via-pryce-navy to-pryce-blue text-white space-y-6 shadow-xl text-center">
+          <div className="p-6 sm:p-10 rounded-3xl bg-gradient-to-r from-pryce-dark via-pryce-navy to-pryce-blue text-white space-y-6 shadow-xl text-center">
             <h3 className="text-3xl font-black font-display text-white">
               Ready to Fill Your Pipeline With High-Intent Meetings?
             </h3>

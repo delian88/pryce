@@ -23,7 +23,7 @@ export const AboutPage: React.FC<Props> = ({ onOpenEvaluation }) => {
               <span>{aboutContent.badge}</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
               {aboutContent.title}
             </h1>
 
