@@ -18,7 +18,7 @@ const numberAssetMap: Record<string, string> = {
 
 export const WhyPartner: React.FC = () => {
   return (
-    <section id="why-partner" className="py-20 lg:py-28 bg-white relative overflow-hidden">
+    <section id="why-partner" className="py-20 lg:py-28 xl:py-32 2xl:py-36 bg-white relative overflow-hidden">
       {/* Background soft ambient dots */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
@@ -29,7 +29,7 @@ export const WhyPartner: React.FC = () => {
             <span>Benefits of Partnering With Us</span>
           </div>
           
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black font-display text-pryce-navy tracking-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black font-display text-pryce-navy tracking-tight">
             Why Partner With Pryce?
           </h2>
 

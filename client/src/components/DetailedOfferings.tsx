@@ -27,7 +27,7 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
   const [activeTab, setActiveTab] = useState<'marketing' | 'salesReps' | 'cx' | 'consulting'>('marketing');
 
   return (
-    <section className="py-20 lg:py-28 bg-white relative">
+    <section className="py-20 lg:py-28 xl:py-32 2xl:py-36 bg-white relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Header */}
@@ -36,7 +36,7 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
             <span>Detailed Operational Frameworks</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black font-display text-pryce-navy tracking-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black font-display text-pryce-navy tracking-tight">
             Deep-Dive Into Our Core Capabilities
           </h2>
 

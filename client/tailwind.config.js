@@ -6,6 +6,12 @@ export default {
   ],
   theme: {
     extend: {
+      screens: {
+        'xs': '475px',
+        'xl': '1280px',
+        '2xl': '1536px',
+        '3xl': '1800px',
+      },
       colors: {
         pryce: {
           navy: '#272973',

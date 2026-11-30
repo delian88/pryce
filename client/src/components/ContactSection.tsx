@@ -43,7 +43,7 @@ export const ContactSection: React.FC = () => {
   };
 
   return (
-    <section id="contact" className="py-20 lg:py-28 bg-slate-50 relative">
+    <section id="contact" className="py-20 lg:py-28 xl:py-32 2xl:py-36 bg-slate-50 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Header */}
@@ -52,7 +52,7 @@ export const ContactSection: React.FC = () => {
             <span>Direct Commercial Channel</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black font-display text-pryce-navy tracking-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black font-display text-pryce-navy tracking-tight">
             Connect With Our Outsourcing Leadership
           </h2>
 

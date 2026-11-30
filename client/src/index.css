@@ -91,6 +91,25 @@
   }
 }
 
+/* Desktop wide-screen enhancements */
+@media (min-width: 1280px) {
+  .desktop-wide {
+    max-width: 80rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  .desktop-wide {
+    max-width: 88rem;
+  }
+}
+
+@media (min-width: 1800px) {
+  .desktop-wide {
+    max-width: 96rem;
+  }
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 7px;

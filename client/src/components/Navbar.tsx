@@ -83,7 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
             </Link>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center space-x-8">
+            <nav className="hidden lg:flex items-center space-x-8 xl:space-x-10">
               <Link
                 to="/"
                 className={`text-sm font-semibold transition-colors ${

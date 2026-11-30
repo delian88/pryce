@@ -34,7 +34,7 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="bg-pryce-deep text-slate-300 pt-16 pb-12 border-t border-white/10 relative overflow-hidden">
+    <footer className="bg-pryce-deep text-slate-300 pt-16 pb-12 xl:pt-20 xl:pb-16 border-t border-white/10 relative overflow-hidden">
       {/* Subtle background glow */}
       <div className="absolute top-0 right-0 w-96 h-96 bg-pryce-blue/10 rounded-full blur-3xl pointer-events-none"></div>
 

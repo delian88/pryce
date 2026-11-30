@@ -4,7 +4,7 @@ import { ArrowUpRight, BookOpen, Clock, Calendar } from 'lucide-react';
 
 export const ArticlesSection: React.FC = () => {
   return (
-    <section id="insights" className="py-20 lg:py-28 bg-white relative">
+    <section id="insights" className="py-20 lg:py-28 xl:py-32 2xl:py-36 bg-white relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Header */}
@@ -15,7 +15,7 @@ export const ArticlesSection: React.FC = () => {
               <span>Our Blog & News</span>
             </div>
 
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black font-display text-pryce-navy tracking-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black font-display text-pryce-navy tracking-tight">
               Strategic Insights for Modern Commercial Teams
             </h2>
 

@@ -8,7 +8,7 @@ interface HeroProps {
 
 export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
   return (
-    <section className="relative overflow-hidden pt-8 pb-20 lg:pt-16 lg:pb-28 bg-gradient-to-b from-slate-50/70 via-white to-slate-50/50">
+    <section className="relative overflow-hidden pt-8 pb-20 lg:pt-16 lg:pb-28 xl:pt-20 xl:pb-36 2xl:pt-28 2xl:pb-44 bg-gradient-to-b from-slate-50/70 via-white to-slate-50/50">
       {/* Background ambient lighting */}
       <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-gradient-to-br from-pryce-cyan/15 to-pryce-blue/10 rounded-full blur-3xl pointer-events-none animate-pulseGlow" />
       <div className="absolute -bottom-10 left-10 w-96 h-96 bg-pryce-navy/5 rounded-full blur-3xl pointer-events-none" />
@@ -34,13 +34,13 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
             </div>
 
             {/* Main Headline */}
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.14] break-words">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-black font-display text-pryce-navy tracking-tight leading-[1.14] break-words">
               Your Agile Outsourcing &{' '}
               <span className="gradient-text">Customer Experience</span> Partner
             </h1>
 
             {/* Sub-headline strictly incorporating the user's About Us content */}
-            <p className="text-sm sm:text-lg text-slate-600 leading-relaxed font-normal max-w-2xl">
+            <p className="text-sm sm:text-lg xl:text-xl text-slate-600 leading-relaxed font-normal max-w-2xl xl:max-w-3xl">
               Pryce Intercontinental Services Ltd (Pryce) is an agile outsourcing and customer experience partner built for modern enterprises. We help ambitious organizations streamline operations, reduce overhead, and accelerate revenue through dedicated multilingual teams and data-driven workflows.
             </p>
 
@@ -74,16 +74,16 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
             {/* Trust highlights */}
             <div className="pt-4 grid grid-cols-3 gap-2 sm:gap-4 border-t border-slate-200/70 max-w-xl">
               <div className="flex flex-col">
-                <span className="text-xl sm:text-2xl font-black text-pryce-navy font-display">98.5%</span>
-                <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Client Retention</span>
+                <span className="text-xl sm:text-2xl xl:text-3xl font-black text-pryce-navy font-display">98.5%</span>
+                <span className="text-[10px] sm:text-xs xl:text-sm text-slate-500 font-medium">Client Retention</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-xl sm:text-2xl font-black text-pryce-blue font-display">3.4x</span>
-                <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Pipeline Velocity</span>
+                <span className="text-xl sm:text-2xl xl:text-3xl font-black text-pryce-blue font-display">3.4x</span>
+                <span className="text-[10px] sm:text-xs xl:text-sm text-slate-500 font-medium">Pipeline Velocity</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-xl sm:text-2xl font-black text-pryce-navy font-display">24/7</span>
-                <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Multilingual SLA</span>
+                <span className="text-xl sm:text-2xl xl:text-3xl font-black text-pryce-navy font-display">24/7</span>
+                <span className="text-[10px] sm:text-xs xl:text-sm text-slate-500 font-medium">Multilingual SLA</span>
               </div>
             </div>
           </div>
@@ -100,7 +100,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
                 <img
                   src="/assets/two-business-young-successful-workers-collaborate-together-coworking-space-scaled.jpg"
                   alt="Pryce dedicated team collaborating in modern operations center"
-                  className="w-full h-[460px] object-cover object-center filter brightness-[0.95] contrast-[1.05] hover:scale-105 transition-transform duration-700"
+                  className="w-full h-[460px] xl:h-[520px] 2xl:h-[580px] object-cover object-center filter brightness-[0.95] contrast-[1.05] hover:scale-105 transition-transform duration-700"
                 />
 
                 {/* Gradient vignette overlay */}
