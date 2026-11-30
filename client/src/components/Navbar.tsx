@@ -30,23 +30,23 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
   return (
     <>
       {/* Top micro-bar */}
-      <div className="bg-pryce-dark text-slate-300 text-xs py-2 px-4 sm:px-8 border-b border-white/10 hidden md:block">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div className="flex items-center space-x-6">
-            <span className="flex items-center space-x-2">
+      <div className="bg-pryce-dark text-slate-300 text-xs py-2 px-4 sm:px-6 lg:px-8 border-b border-white/10 hidden md:block">
+        <div className="w-full max-w-7xl mx-auto flex justify-between items-center gap-4">
+          <div className="flex items-center space-x-3 xl:space-x-6 min-w-0">
+            <span className="flex items-center space-x-2 shrink-0">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span>Global Multilingual Operations: Available 24/7</span>
             </span>
-            <span className="text-slate-400">|</span>
-            <span>Agile Outsourcing & Revenue Acceleration</span>
+            <span className="text-slate-400 hidden xl:inline">|</span>
+            <span className="hidden xl:inline truncate">Agile Outsourcing & Revenue Acceleration</span>
           </div>
-          <div className="flex items-center space-x-6">
-            <a href="tel:+18005827923" className="flex items-center space-x-1.5 hover:text-pryce-cyan transition-colors">
-              <Phone className="w-3.5 h-3.5 text-pryce-cyan" />
+          <div className="flex items-center space-x-4 xl:space-x-6 shrink-0 text-[11px] xl:text-xs">
+            <a href="tel:+18005827923" className="flex items-center space-x-1.5 hover:text-pryce-cyan transition-colors whitespace-nowrap">
+              <Phone className="w-3.5 h-3.5 text-pryce-cyan shrink-0" />
               <span>+1 (800) 582-7923</span>
             </a>
             <span className="text-slate-400">|</span>
-            <a href="mailto:info@pryceintercontinental.com" className="hover:text-pryce-cyan transition-colors">
+            <a href="mailto:info@pryceintercontinental.com" className="hover:text-pryce-cyan transition-colors whitespace-nowrap">
               info@pryceintercontinental.com
             </a>
           </div>
@@ -61,10 +61,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
             : 'bg-white py-5 border-b border-slate-100'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between">
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-4">
             {/* Logo */}
-            <Link to="/" className="flex items-center space-x-2 sm:space-x-3 group min-w-0">
+            <Link to="/" className="flex items-center space-x-2 sm:space-x-3 group shrink-0">
               <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden shadow-md flex items-center justify-center bg-pryce-navy group-hover:scale-105 transition-transform duration-300 shrink-0">
                 <img
                   src="/assets/favicon-128x128.png"
@@ -72,7 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                   className="w-7 h-7 sm:w-8 sm:h-8 object-contain"
                 />
               </div>
-              <div className="flex flex-col min-w-0">
+              <div className="flex flex-col">
                 <span className="text-xl sm:text-2xl font-black font-display tracking-tight text-pryce-navy leading-none">
                   Pryce
                 </span>
@@ -83,10 +83,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
             </Link>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center space-x-8 xl:space-x-10">
+            <nav className="hidden lg:flex items-center space-x-5 xl:space-x-8">
               <Link
                 to="/"
-                className={`text-sm font-semibold transition-colors ${
+                className={`text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${
                   location.pathname === '/'
                     ? 'text-pryce-blue font-bold'
                     : 'text-slate-700 hover:text-pryce-blue'
@@ -102,14 +102,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                 onMouseLeave={() => setSolutionsDropdown(false)}
               >
                 <button
-                  className={`flex items-center space-x-1.5 text-sm font-semibold transition-colors py-2 ${
+                  className={`flex items-center space-x-1 text-xs xl:text-sm font-semibold transition-colors py-2 whitespace-nowrap ${
                     location.pathname.startsWith('/services')
                       ? 'text-pryce-blue font-bold'
                       : 'text-slate-700 hover:text-pryce-blue'
                   }`}
                 >
                   <span>Solutions</span>
-                  <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-pryce-blue transition-transform" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-pryce-blue transition-transform" />
                 </button>
 
                 {solutionsDropdown && (
@@ -144,14 +144,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
 
               <a
                 href="/#why-partner"
-                className="text-sm font-semibold text-slate-700 hover:text-pryce-blue transition-colors"
+                className="text-xs xl:text-sm font-semibold text-slate-700 hover:text-pryce-blue transition-colors whitespace-nowrap"
               >
                 Why Pryce
               </a>
 
               <Link
                 to="/about"
-                className={`text-sm font-semibold transition-colors ${
+                className={`text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${
                   location.pathname === '/about'
                     ? 'text-pryce-blue font-bold'
                     : 'text-slate-700 hover:text-pryce-blue'
@@ -162,14 +162,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
 
               <a
                 href="/#insights"
-                className="text-sm font-semibold text-slate-700 hover:text-pryce-blue transition-colors"
+                className="text-xs xl:text-sm font-semibold text-slate-700 hover:text-pryce-blue transition-colors whitespace-nowrap"
               >
                 Insights
               </a>
 
               <Link
                 to="/contact"
-                className={`text-sm font-semibold transition-colors ${
+                className={`text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${
                   location.pathname === '/contact'
                     ? 'text-pryce-blue font-bold'
                     : 'text-slate-700 hover:text-pryce-blue'
@@ -180,12 +180,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
             </nav>
 
             {/* Desktop Action Buttons */}
-            <div className="hidden lg:flex items-center space-x-4">
+            <div className="hidden lg:flex items-center shrink-0">
               <button
                 onClick={onOpenEvaluation}
-                className="inline-flex items-center space-x-2 text-sm font-bold bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5"
+                className="inline-flex items-center space-x-2 text-xs xl:text-sm font-bold bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white px-4 xl:px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5 whitespace-nowrap shrink-0"
               >
-                <Sparkles className="w-4 h-4 text-pryce-cyan animate-pulse" />
+                <Sparkles className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-pryce-cyan animate-pulse" />
                 <span>Get Free Evaluation</span>
               </button>
             </div>

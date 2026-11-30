@@ -4,18 +4,18 @@ import { ArrowUpRight, BookOpen, Clock, Calendar } from 'lucide-react';
 
 export const ArticlesSection: React.FC = () => {
   return (
-    <section id="insights" className="py-20 lg:py-28 xl:py-32 2xl:py-36 bg-white relative">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="insights" className="py-16 lg:py-24 xl:py-28 bg-white relative">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 sm:mb-14 gap-6">
           <div className="space-y-4 max-w-2xl">
             <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-xs font-bold text-pryce-navy uppercase tracking-wider">
               <BookOpen className="w-3.5 h-3.5 text-pryce-blue" />
               <span>Our Blog & News</span>
             </div>
 
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black font-display text-pryce-navy tracking-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black font-display text-pryce-navy tracking-tight">
               Strategic Insights for Modern Commercial Teams
             </h2>
 

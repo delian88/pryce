@@ -13,16 +13,16 @@ const iconMap: Record<string, React.ReactNode> = {
 
 export const CoreSolutionsGrid: React.FC = () => {
   return (
-    <section id="solutions-grid" className="py-20 lg:py-28 xl:py-32 2xl:py-36 bg-slate-50 relative">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="solutions-grid" className="py-16 lg:py-24 xl:py-28 bg-slate-50 relative">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 space-y-4">
           <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-blue-100/70 text-xs font-bold text-pryce-blue uppercase tracking-wider">
             <span>Core Solutions Grid</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black font-display text-pryce-navy tracking-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black font-display text-pryce-navy tracking-tight">
             Our Solutions for Your Business
           </h2>
 
@@ -32,7 +32,7 @@ export const CoreSolutionsGrid: React.FC = () => {
         </div>
 
         {/* 5 Cards Grid: Top 2 large cards, bottom 3 balanced cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 xl:gap-8">
           
           {/* Card 1: Marketing Outsourcing (Flagship Offering) */}
           {coreSolutions.map((item, idx) => {

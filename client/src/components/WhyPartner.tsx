@@ -18,18 +18,18 @@ const numberAssetMap: Record<string, string> = {
 
 export const WhyPartner: React.FC = () => {
   return (
-    <section id="why-partner" className="py-20 lg:py-28 xl:py-32 2xl:py-36 bg-white relative overflow-hidden">
+    <section id="why-partner" className="py-16 lg:py-24 xl:py-28 bg-white relative overflow-hidden">
       {/* Background soft ambient dots */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 space-y-4">
           <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-xs font-bold text-pryce-navy uppercase tracking-wider">
             <span className="inline-block w-2 h-2 rounded-full bg-pryce-blue"></span>
             <span>Benefits of Partnering With Us</span>
           </div>
           
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black font-display text-pryce-navy tracking-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black font-display text-pryce-navy tracking-tight">
             Why Partner With Pryce?
           </h2>
 
@@ -39,7 +39,7 @@ export const WhyPartner: React.FC = () => {
         </div>
 
         {/* 4 Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 lg:gap-5 xl:gap-8">
           {whyPartnerItems.map((item, idx) => {
             const numAsset = numberAssetMap[item.number];
             return (

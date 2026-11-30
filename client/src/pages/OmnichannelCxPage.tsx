@@ -16,15 +16,15 @@ export const OmnichannelCxPage: React.FC<Props> = ({ onOpenEvaluation }) => {
   return (
     <div className="pt-8 pb-20">
       {/* Hero Banner */}
-      <section className="bg-gradient-to-b from-slate-50 via-white to-white py-16 lg:py-24 xl:py-28 2xl:py-32 border-b border-slate-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="bg-gradient-to-b from-slate-50 via-white to-white py-14 lg:py-20 border-b border-slate-100">
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl space-y-6">
             <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 uppercase tracking-wider">
               <Headphones className="w-4 h-4 text-emerald-600" />
               <span>Customer Experience & Retention</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black font-display text-pryce-navy tracking-tight leading-[1.15]">
               {omnichannelCxDetail.headline}
             </h1>
 

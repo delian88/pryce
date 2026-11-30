@@ -35,7 +35,7 @@ export const ContactPage: React.FC = () => {
 
       {/* FAQ Section */}
       <section className="py-20 bg-white border-t border-slate-100">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-14 space-y-3">
             <span className="text-xs font-bold uppercase tracking-wider text-pryce-blue">
               Frequently Asked Questions
