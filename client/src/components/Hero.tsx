@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, CheckCircle2, ShieldCheck, Sparkles, TrendingUp, Users, Headphones, Zap } from 'lucide-react';
 import { aboutContent } from '../data/content';
 
@@ -6,7 +7,24 @@ interface HeroProps {
   onOpenEvaluation: () => void;
 }
 
+const rotatingKeywords = [
+  'Customer Experience',
+  'Marketing-Led Growth',
+  'Dedicated Sales Reps',
+  'Revenue Acceleration',
+  'Omnichannel CX'
+];
+
 export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
+  const [keywordIndex, setKeywordIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setKeywordIndex((prev) => (prev + 1) % rotatingKeywords.length);
+    }, 2800);
+    return () => clearInterval(timer);
+  }, []);
+
   return (
     <section className="relative overflow-hidden pt-8 pb-16 lg:pt-14 lg:pb-24 xl:pt-16 xl:pb-28 bg-gradient-to-b from-slate-50/70 via-white to-slate-50/50">
       {/* Background ambient lighting */}
@@ -19,7 +37,12 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
           {/* Left Column: Messaging & Value Prop */}
           <div className="lg:col-span-7 space-y-5 lg:space-y-6 text-left">
             {/* Top pill badge matching MarKam's "Efficiency. Growth. Innovation." */}
-            <div className="inline-flex items-center space-x-2.5 px-3.5 sm:px-4 py-2 rounded-full bg-blue-50 border border-blue-100/80 shadow-xs max-w-full">
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
+              className="inline-flex items-center space-x-2.5 px-3.5 sm:px-4 py-2 rounded-full bg-blue-50 border border-blue-100/80 shadow-xs max-w-full"
+            >
               <span className="flex h-2 w-2 relative shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pryce-cyan opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-pryce-blue"></span>
@@ -31,30 +54,67 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
               <span className="text-[11px] sm:text-xs font-medium text-slate-600 truncate">
                 Agile Enterprise Outsourcing
               </span>
-            </div>
+            </motion.div>
 
-            {/* Main Headline */}
-            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl 2xl:text-7xl font-black font-display text-pryce-navy tracking-tight leading-[1.14] break-words">
+            {/* Main Headline with Animated Rotating Text Transition */}
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.1, ease: 'easeOut' }}
+              className="text-2xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl 2xl:text-7xl font-black font-display text-pryce-navy tracking-tight leading-[1.18] break-words"
+            >
               Your Agile Outsourcing &{' '}
-              <span className="gradient-text">Customer Experience</span> Partner
-            </h1>
+              <span className="relative inline-flex overflow-hidden align-baseline min-h-[1.22em]">
+                <AnimatePresence mode="wait">
+                  <motion.span
+                    key={keywordIndex}
+                    initial={{ y: '100%', opacity: 0, filter: 'blur(5px)' }}
+                    animate={{ y: '0%', opacity: 1, filter: 'blur(0px)' }}
+                    exit={{ y: '-100%', opacity: 0, filter: 'blur(5px)' }}
+                    transition={{
+                      duration: 0.45,
+                      ease: [0.16, 1, 0.3, 1]
+                    }}
+                    className="gradient-text inline-block whitespace-nowrap pb-0.5"
+                  >
+                    {rotatingKeywords[keywordIndex]}
+                  </motion.span>
+                </AnimatePresence>
+              </span>{' '}
+              Partner
+            </motion.h1>
 
             {/* Sub-headline strictly incorporating the user's About Us content */}
-            <p className="text-sm sm:text-base lg:text-base xl:text-lg text-slate-600 leading-relaxed font-normal max-w-2xl xl:max-w-3xl">
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.25, ease: 'easeOut' }}
+              className="text-sm sm:text-base lg:text-base xl:text-lg text-slate-600 leading-relaxed font-normal max-w-2xl xl:max-w-3xl"
+            >
               Pryce Intercontinental Services Ltd (Pryce) is an agile outsourcing and customer experience partner built for modern enterprises. We help ambitious organizations streamline operations, reduce overhead, and accelerate revenue through dedicated multilingual teams and data-driven workflows.
-            </p>
+            </motion.p>
 
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 max-w-2xl">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.35, ease: 'easeOut' }}
+              className="p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 max-w-2xl shadow-xs"
+            >
               <p className="text-xs sm:text-sm text-slate-700 font-medium leading-normal flex items-start space-x-2.5">
                 <CheckCircle2 className="w-4 sm:w-5 h-4 sm:h-5 text-pryce-blue shrink-0 mt-0.5" />
                 <span>
                   Acting as a seamless extension of your internal structure, Pryce transforms customer touchpoints and sales pipelines into measurable competitive advantages.
                 </span>
               </p>
-            </div>
+            </motion.div>
 
             {/* Action Buttons */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center space-y-3 sm:space-y-0 sm:space-x-4">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.45, ease: 'easeOut' }}
+              className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center space-y-3 sm:space-y-0 sm:space-x-4"
+            >
               <button
                 onClick={onOpenEvaluation}
                 className="w-full sm:w-auto inline-flex items-center justify-center space-x-2.5 bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white font-bold text-sm sm:text-base px-6 sm:px-7 py-3.5 sm:py-4 rounded-xl shadow-card hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5 text-center shrink-0"
@@ -69,10 +129,15 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
               >
                 <span>Explore Solutions</span>
               </a>
-            </div>
+            </motion.div>
 
             {/* Trust highlights */}
-            <div className="pt-4 grid grid-cols-3 gap-2 sm:gap-4 border-t border-slate-200/70 max-w-xl">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.55, ease: 'easeOut' }}
+              className="pt-4 grid grid-cols-3 gap-2 sm:gap-4 border-t border-slate-200/70 max-w-xl"
+            >
               <div className="flex flex-col">
                 <span className="text-xl sm:text-2xl xl:text-3xl font-black text-pryce-navy font-display">98.5%</span>
                 <span className="text-[10px] sm:text-xs xl:text-sm text-slate-500 font-medium">Client Retention</span>
@@ -85,11 +150,16 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
                 <span className="text-xl sm:text-2xl xl:text-3xl font-black text-pryce-navy font-display">24/7</span>
                 <span className="text-[10px] sm:text-xs xl:text-sm text-slate-500 font-medium">Multilingual SLA</span>
               </div>
-            </div>
+            </motion.div>
           </div>
 
           {/* Right Column: Visual Composition with MarKam Assets & Floating Badges */}
-          <div className="lg:col-span-5 relative w-full">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.7, delay: 0.3, ease: 'easeOut' }}
+            className="lg:col-span-5 relative w-full"
+          >
             <div className="relative mx-auto max-w-md lg:max-w-none w-full">
               
               {/* Outer decorative framing */}
@@ -155,7 +225,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
               </div>
 
             </div>
-          </div>
+          </motion.div>
 
         </div>
 
