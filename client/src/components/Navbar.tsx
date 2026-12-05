@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, ChevronDown, Phone, ArrowRight, LayoutDashboard } from 'lucide-react';
 import { coreSolutions } from '../data/content';
 import { useAuth } from '../context/AuthContext';
+import { AnimatedLogo } from './AnimatedLogo';
 
 interface NavbarProps {
   onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
@@ -64,23 +65,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
       >
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-4">
-            {/* Logo */}
-            <Link to="/" className="flex items-center space-x-2 sm:space-x-3 group shrink-0">
-              <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden shadow-md flex items-center justify-center bg-pryce-navy group-hover:scale-105 transition-transform duration-300 shrink-0">
-                <img
-                  src="/assets/favicon-128x128.png"
-                  alt="Pryce Emblem"
-                  className="w-7 h-7 sm:w-8 sm:h-8 object-contain"
-                />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-xl sm:text-2xl font-black font-display tracking-tight text-pryce-navy leading-none">
-                  Pryce
-                </span>
-                <span className="text-[9px] sm:text-[10px] font-semibold tracking-wider text-slate-500 uppercase mt-0.5 truncate">
-                  Intercontinental
-                </span>
-              </div>
+            {/* Animated Logo */}
+            <Link to="/" className="shrink-0">
+              <AnimatedLogo subtitle="Intercontinental" />
             </Link>
 
             {/* Desktop Navigation Links (Part 2.5 Navigation Structure) */}

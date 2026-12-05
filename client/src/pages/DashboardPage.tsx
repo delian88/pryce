@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
   Bell,
@@ -26,9 +27,11 @@ import {
   ShieldCheck,
   FolderOpen,
   ArrowRight,
-  AlertTriangle
+  AlertTriangle,
+  TrendingUp
 } from 'lucide-react';
 import { useAuth, ModuleId } from '../context/AuthContext';
+import { AnimatedLogo } from '../components/AnimatedLogo';
 
 type NavView = 'overview' | ModuleId;
 
@@ -109,7 +112,6 @@ export const DashboardPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Create record modal form states
   const [createTarget, setCreateTarget] = useState<ModuleId>('recruitment-kym');
   const [marketerForm, setMarketerForm] = useState({ name: '', role: 'Field Marketer', territory: '' });
   const [leadForm, setLeadForm] = useState({ clientName: '', channel: 'ShotoraAI WhatsApp', stage: 'New', value: '' });
@@ -155,7 +157,6 @@ export const DashboardPage: React.FC = () => {
     setShowCreateModal(true);
   };
 
-  // Unified records list for Overview "ALL RECORDS" table
   const unifiedRecords = useMemo(() => {
     if (!company) return [];
     const rows: {
@@ -244,8 +245,15 @@ export const DashboardPage: React.FC = () => {
 
   if (loading || !company || !access) {
     return (
-      <div className="min-h-screen w-full bg-white flex items-center justify-center text-sm font-medium text-slate-500">
-        Loading your Pryce workspace...
+      <div className="min-h-screen w-full bg-white flex flex-col items-center justify-center space-y-4">
+        <AnimatedLogo subtitle="Loading Workspace" />
+        <div className="w-40 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <motion.div
+            animate={{ x: ['-100%', '100%'] }}
+            transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+            className="w-1/2 h-full bg-gradient-to-r from-[#2563eb] to-pryce-cyan rounded-full"
+          />
+        </div>
       </div>
     );
   }
@@ -265,6 +273,9 @@ export const DashboardPage: React.FC = () => {
     access.effectiveStatus === 'active'
       ? 100
       : Math.min(100, Math.round((access.trialDaysRemaining / 7) * 100));
+
+  const totalPipeline = company.workspace.leads.reduce((s, l) => s + (l.value || 0), 0);
+  const totalStock = company.workspace.inventory.reduce((s, i) => s + (i.warehouseStock || 0), 0);
 
   const primaryActionLabel: Record<NavView, string> = {
     overview: '+ New Workspace Item',
@@ -340,7 +351,6 @@ export const DashboardPage: React.FC = () => {
     (t) => !q || t.title.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)
   );
 
-  // Quick Access Folder Cards (matching the 4 folder-tab cards in the reference UI)
   const quickAccessFolders: {
     id: ModuleId;
     eyebrow: string;
@@ -381,21 +391,23 @@ export const DashboardPage: React.FC = () => {
   ];
 
   const SidebarContent = (
-    <div className="flex flex-col justify-between h-full">
+    <div className="flex flex-col justify-between h-full relative z-10">
       <div>
-        {/* Primary White Pill Action Button (matching "Upload New Files") */}
-        <button
+        {/* Tactile White Pill Action Button */}
+        <motion.button
           type="button"
+          whileHover={{ scale: 1.03, y: -1 }}
+          whileTap={{ scale: 0.97 }}
           onClick={() => {
             setMobileSidebarOpen(false);
             openCreateForCurrentView();
           }}
-          className="w-full bg-white hover:bg-blue-50 text-[#2563eb] font-bold text-xs sm:text-sm py-3 px-4 rounded-full shadow-md transition-all mb-7 flex items-center justify-center space-x-1.5"
+          className="w-full bg-white hover:bg-blue-50 text-[#1d4ed8] font-bold text-xs sm:text-sm py-3 px-4 rounded-full shadow-lg shadow-blue-950/20 transition-colors mb-7 flex items-center justify-center space-x-1.5"
         >
           <span>{primaryActionLabel[activeView]}</span>
-        </button>
+        </motion.button>
 
-        {/* Navigation Links */}
+        {/* Animated Navigation Links with Sliding Active Pill */}
         <nav className="space-y-1">
           {SIDEBAR_ITEMS.map((item) => {
             const unlocked = isUnlocked(item.id);
@@ -408,51 +420,58 @@ export const DashboardPage: React.FC = () => {
                   setActiveView(item.id);
                   setMobileSidebarOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all ${
+                className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-white/20 text-white font-bold shadow-xs'
+                    ? 'text-white font-bold'
                     : unlocked
-                    ? 'text-blue-100 hover:bg-white/10 hover:text-white'
-                    : 'text-blue-200/70 hover:bg-white/10'
+                    ? 'text-blue-100/90 hover:text-white hover:bg-white/10'
+                    : 'text-blue-200/65 hover:bg-white/10'
                 }`}
               >
-                <span className="flex items-center space-x-3 min-w-0">
+                {active && (
+                  <motion.div
+                    layoutId="activeSidebarPill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 bg-white/20 backdrop-blur-xs rounded-xl border border-white/15 shadow-xs"
+                  />
+                )}
+                <span className="relative z-10 flex items-center space-x-3 min-w-0">
                   {item.icon}
                   <span className="truncate">{item.label}</span>
                 </span>
-                {!unlocked && <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
+                {!unlocked && <Lock className="relative z-10 w-3.5 h-3.5 text-amber-300 shrink-0" />}
               </button>
             );
           })}
         </nav>
       </div>
 
-      {/* Bottom Subscription & Trial Details (matching "STORAGE DETAILS" progress bars) */}
+      {/* Bottom Subscription & Trial Details with Animated Progress Bars */}
       <div className="pt-6 mt-6 border-t border-white/15 space-y-4 text-xs">
         <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200">
           Subscription Details
         </div>
 
-        {/* Progress Bar 1: Modules Unlocked */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-white font-semibold">
             <span>Active Modules</span>
             <span>{access.unlockedModules.length} of 6</span>
           </div>
-          <div className="w-full h-1.5 bg-white/25 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-white rounded-full transition-all duration-500"
-              style={{ width: `${modulesPct}%` }}
+          <div className="w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${modulesPct}%` }}
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              className="h-full bg-white rounded-full"
             />
           </div>
-          <div className="text-[10px] text-blue-100/90">
+          <div className="text-[10px] text-blue-100/85">
             {access.effectiveStatus === 'limited'
               ? 'Limited to 2 modules until subscribed'
               : 'All 6 subscription pillars unlocked'}
           </div>
         </div>
 
-        {/* Progress Bar 2: 7-Day Trial / Plan */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-white font-semibold">
             <span>{access.effectiveStatus === 'active' ? 'Plan Status' : '7-Day Trial'}</span>
@@ -462,19 +481,21 @@ export const DashboardPage: React.FC = () => {
                 : `${access.trialDaysRemaining}d left`}
             </span>
           </div>
-          <div className="w-full h-1.5 bg-white/25 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-cyan-300 rounded-full transition-all duration-500"
-              style={{ width: `${trialPct}%` }}
+          <div className="w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${trialPct}%` }}
+              transition={{ duration: 0.9, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              className="h-full bg-gradient-to-r from-cyan-300 to-sky-200 rounded-full"
             />
           </div>
         </div>
 
-        {/* Upgrade Link + Logout */}
         <div className="pt-1 flex items-center justify-between">
           {access.effectiveStatus !== 'active' ? (
-            <button
+            <motion.button
               type="button"
+              whileHover={{ x: 2 }}
               onClick={() => {
                 setMobileSidebarOpen(false);
                 setShowUpgradeModal(true);
@@ -483,7 +504,7 @@ export const DashboardPage: React.FC = () => {
             >
               <span>Upgrade Plan</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+            </motion.button>
           ) : (
             <span className="inline-flex items-center space-x-1 text-xs font-bold text-emerald-300">
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -497,7 +518,7 @@ export const DashboardPage: React.FC = () => {
               logout();
               navigate('/login');
             }}
-            className="inline-flex items-center space-x-1 text-[11px] text-blue-100 hover:text-white transition-colors"
+            className="inline-flex items-center space-x-1 text-[11px] text-blue-100/90 hover:text-white transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Sign Out</span>
@@ -508,10 +529,10 @@ export const DashboardPage: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen w-full bg-white flex flex-col">
-      {/* Full-Width Top Header Bar (matching reference UI) */}
-      <header className="h-16 sm:h-20 px-4 sm:px-6 lg:px-8 bg-white border-b border-slate-100 flex items-center justify-between gap-4 sticky top-0 z-30">
-        {/* Left: Brand & Mobile Toggle */}
+    <div className="min-h-screen w-full bg-[#fafcff] flex flex-col">
+      {/* Frosted Full-Width Top Header Bar */}
+      <header className="h-16 sm:h-20 px-4 sm:px-6 lg:px-8 bg-white/90 backdrop-blur-md border-b border-slate-100/90 flex items-center justify-between gap-4 sticky top-0 z-30">
+        {/* Left: Animated Brand Logo & Mobile Toggle */}
         <div className="flex items-center space-x-3 shrink-0">
           <button
             type="button"
@@ -522,108 +543,122 @@ export const DashboardPage: React.FC = () => {
             <Menu className="w-5 h-5" />
           </button>
 
-          <Link to="/" className="flex items-center space-x-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-pryce-navy flex items-center justify-center shadow-sm">
-              <img src="/assets/favicon-128x128.png" alt="Pryce" className="w-6 h-6 object-contain" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-lg sm:text-xl font-black font-display text-[#1d4ed8] leading-none">
-                Pryce
-              </span>
-              <span className="text-[10px] font-semibold text-slate-400 truncate max-w-[140px] sm:max-w-[200px]">
-                {company.companyName}
-              </span>
-            </div>
+          <Link to="/" className="shrink-0">
+            <AnimatedLogo subtitle={company.companyName} size="sm" variant="dashboard" />
           </Link>
         </div>
 
-        {/* Center: Pill Search Bar */}
+        {/* Center: Smooth Pill Search Bar */}
         <div className="hidden md:flex flex-1 max-w-md mx-4">
-          <div className="relative w-full">
-            <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+          <div className="relative w-full group">
+            <Search className="w-4 h-4 text-slate-400 group-focus-within:text-[#2563eb] absolute left-4 top-1/2 -translate-y-1/2 transition-colors" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search marketers, leads, campaigns, stock..."
-              className="w-full bg-[#f1f5f9] hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-[#2563eb]/40 rounded-full pl-11 pr-4 py-2.5 text-sm text-slate-700 placeholder-slate-400 focus:outline-none transition-all"
+              className="w-full bg-[#f1f5f9] hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-[#2563eb]/40 focus:shadow-md focus:shadow-blue-500/5 rounded-full pl-11 pr-4 py-2.5 text-sm text-slate-700 placeholder-slate-400 focus:outline-none transition-all"
             />
           </div>
         </div>
 
-        {/* Right: Utility Icons & User Profile Pill */}
-        <div className="flex items-center space-x-2 sm:space-x-4 shrink-0">
-          <button
+        {/* Right: Utility Icons & Animated User Avatar Pill */}
+        <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.94 }}
             onClick={() => setShowStatusInfo(!showStatusInfo)}
-            className="relative p-2 rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
+            className="relative p-2 rounded-full text-slate-600 hover:bg-blue-50 hover:text-[#2563eb] transition-colors"
             title="Trial & Subscription Status"
           >
             <Bell className="w-5 h-5" />
             {access.effectiveStatus !== 'active' && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#2563eb]" />
+              <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pryce-cyan opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#2563eb]" />
+              </span>
             )}
-          </button>
+          </motion.button>
 
           <Link
             to="/how-we-work"
-            className="hidden sm:inline-flex p-2 rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
+            className="hidden sm:inline-flex p-2 rounded-full text-slate-600 hover:bg-blue-50 hover:text-[#2563eb] transition-colors"
             title="How Pryce Works"
           >
             <HelpCircle className="w-5 h-5" />
           </Link>
 
-          <button
+          <motion.button
             type="button"
+            whileHover={{ rotate: 45 }}
+            transition={{ duration: 0.25 }}
             onClick={() => setShowUpgradeModal(true)}
-            className="p-2 rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-2 rounded-full text-slate-600 hover:bg-blue-50 hover:text-[#2563eb] transition-colors"
             title="Subscription & Plan Settings"
           >
             <Settings className="w-5 h-5" />
-          </button>
+          </motion.button>
 
           <div className="flex items-center space-x-2.5 pl-1 sm:pl-2">
             <span className="hidden sm:inline text-sm font-semibold text-slate-700 max-w-[140px] truncate">
               {company.contactName}
             </span>
-            <div className="w-9 h-9 rounded-full bg-[#2563eb] text-white font-bold text-xs flex items-center justify-center shadow-sm">
+            <motion.div
+              whileHover={{ scale: 1.08 }}
+              className="w-9 h-9 rounded-full bg-gradient-to-br from-[#2563eb] to-pryce-navy text-white font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-blue-100"
+            >
               {initials}
-            </div>
+            </motion.div>
           </div>
         </div>
       </header>
 
       {/* Main Full-Screen Split Layout */}
       <div className="flex-1 flex w-full relative">
-        {/* Desktop Curved Royal-Blue Sidebar */}
-        <aside className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 bg-[#2563eb] text-white rounded-tr-[2.25rem] p-6 shadow-lg">
+        {/* Desktop Curved Gradient Royal-Blue Sidebar */}
+        <aside className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 bg-gradient-to-b from-[#2563eb] via-[#1d4ed8] to-[#1e3a8a] text-white rounded-tr-[2.25rem] p-6 shadow-xl relative overflow-hidden">
+          {/* Subtle decorative ambient blobs inside sidebar */}
+          <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-pryce-cyan/20 blur-3xl pointer-events-none" />
+          <div className="absolute bottom-12 -left-16 w-44 h-44 rounded-full bg-blue-400/15 blur-3xl pointer-events-none" />
           {SidebarContent}
         </aside>
 
         {/* Mobile Slide-Over Sidebar */}
-        {mobileSidebarOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div className="w-72 max-w-[85vw] bg-[#2563eb] text-white p-6 flex flex-col h-full shadow-2xl">
-              <div className="flex items-center justify-between mb-5">
-                <span className="font-bold text-base">Pryce Workspace</span>
-                <button
-                  onClick={() => setMobileSidebarOpen(false)}
-                  className="p-1.5 rounded-lg bg-white/15 text-white"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="flex-1 overflow-y-auto">{SidebarContent}</div>
+        <AnimatePresence>
+          {mobileSidebarOpen && (
+            <div className="fixed inset-0 z-50 lg:hidden flex">
+              <motion.div
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+                className="w-72 max-w-[85vw] bg-gradient-to-b from-[#2563eb] via-[#1d4ed8] to-[#1e3a8a] text-white p-6 flex flex-col h-full shadow-2xl relative overflow-hidden"
+              >
+                <div className="flex items-center justify-between mb-5 relative z-10">
+                  <span className="font-bold text-base">Pryce Workspace</span>
+                  <button
+                    onClick={() => setMobileSidebarOpen(false)}
+                    className="p-1.5 rounded-lg bg-white/15 text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto relative z-10">{SidebarContent}</div>
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="flex-1 bg-slate-900/40 backdrop-blur-xs"
+                onClick={() => setMobileSidebarOpen(false)}
+              />
             </div>
-            <div
-              className="flex-1 bg-slate-900/40 backdrop-blur-xs"
-              onClick={() => setMobileSidebarOpen(false)}
-            />
-          </div>
-        )}
+          )}
+        </AnimatePresence>
 
         {/* Right Main White Workspace Canvas */}
-        <main className="flex-1 min-w-0 px-4 sm:px-8 lg:px-10 py-6 sm:py-8 space-y-7 bg-white">
+        <main className="flex-1 min-w-0 px-4 sm:px-8 lg:px-10 py-6 sm:py-8 space-y-7 bg-[#fafcff]">
           {/* Mobile Search Input */}
           <div className="md:hidden">
             <div className="relative">
@@ -638,73 +673,95 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Toast Notification */}
-          {toast && (
-            <div className="p-3.5 rounded-2xl bg-[#1d4ed8] text-white text-xs sm:text-sm font-semibold flex items-center justify-between shadow-md">
-              <span>{toast}</span>
-              <button onClick={() => setToast(null)} className="text-white/80 hover:text-white ml-4">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {/* Trial / Post-Trial Status Strip (when expired or toggled via Bell) */}
-          {(access.effectiveStatus === 'limited' || showStatusInfo) && (
-            <div
-              className={`p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm ${
-                access.effectiveStatus === 'limited'
-                  ? 'bg-amber-50 border border-amber-200 text-amber-900'
-                  : 'bg-blue-50 border border-blue-100 text-pryce-navy'
-              }`}
-            >
-              <div className="flex items-start space-x-2.5">
-                {access.effectiveStatus === 'limited' ? (
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                ) : (
-                  <ShieldCheck className="w-4 h-4 text-[#2563eb] shrink-0 mt-0.5" />
-                )}
-                <div>
-                  {access.effectiveStatus === 'active' ? (
-                    <span>
-                      <strong>Active Subscription:</strong> Pryce {(company.subscriptionTier || 'scale').toUpperCase()} — all 6 modules are permanently unlocked.
-                    </span>
-                  ) : access.effectiveStatus === 'trial' ? (
-                    <span>
-                      <strong>7-Day Full Trial Active:</strong> {access.trialDaysRemaining} day{access.trialDaysRemaining === 1 ? '' : 's'} remaining (ends{' '}
-                      {new Date(access.trialEndsAt).toLocaleDateString()}). After 7 days, access narrows to 2 modules until you subscribe.
-                    </span>
-                  ) : (
-                    <span>
-                      <strong>7-Day Trial Expired:</strong> Access is currently limited to 2 modules (Recruitment &amp; KYM and CRM &amp; Commissions). Subscribe to unlock all 6 modules.
-                    </span>
-                  )}
-                </div>
-              </div>
-              {access.effectiveStatus !== 'active' && (
-                <button
-                  onClick={() => setShowUpgradeModal(true)}
-                  className="shrink-0 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs px-4 py-2 rounded-full transition-colors"
-                >
-                  Subscribe Now
+          {/* Animated Toast Notification */}
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                initial={{ opacity: 0, y: -12, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                className="p-3.5 rounded-2xl bg-gradient-to-r from-[#1d4ed8] to-[#2563eb] text-white text-xs sm:text-sm font-semibold flex items-center justify-between shadow-lg shadow-blue-600/20"
+              >
+                <span>{toast}</span>
+                <button onClick={() => setToast(null)} className="text-white/80 hover:text-white ml-4">
+                  <X className="w-4 h-4" />
                 </button>
-              )}
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          {/* Workspace Header Row (matching "My Drive [Blue Icon]" + right grid/info icons) */}
-          <div className="flex items-center justify-between gap-4">
+          {/* Animated Trial / Post-Trial Status Banner */}
+          <AnimatePresence>
+            {(access.effectiveStatus === 'limited' || showStatusInfo) && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className={`p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm shadow-xs ${
+                  access.effectiveStatus === 'limited'
+                    ? 'bg-amber-50 border border-amber-200 text-amber-900'
+                    : 'bg-blue-50 border border-blue-100 text-pryce-navy'
+                }`}
+              >
+                <div className="flex items-start space-x-2.5">
+                  {access.effectiveStatus === 'limited' ? (
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <ShieldCheck className="w-4 h-4 text-[#2563eb] shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    {access.effectiveStatus === 'active' ? (
+                      <span>
+                        <strong>Active Subscription:</strong> Pryce {(company.subscriptionTier || 'scale').toUpperCase()} — all 6 modules are permanently unlocked.
+                      </span>
+                    ) : access.effectiveStatus === 'trial' ? (
+                      <span>
+                        <strong>7-Day Full Trial Active:</strong> {access.trialDaysRemaining} day{access.trialDaysRemaining === 1 ? '' : 's'} remaining (ends{' '}
+                        {new Date(access.trialEndsAt).toLocaleDateString()}). After 7 days, access narrows to 2 modules until you subscribe.
+                      </span>
+                    ) : (
+                      <span>
+                        <strong>7-Day Trial Expired:</strong> Access is currently limited to 2 modules (Recruitment &amp; KYM and CRM &amp; Commissions). Subscribe to unlock all 6 modules.
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {access.effectiveStatus !== 'active' && (
+                  <motion.button
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => setShowUpgradeModal(true)}
+                    className="shrink-0 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs px-4 py-2 rounded-full transition-colors shadow-sm"
+                  >
+                    Subscribe Now
+                  </motion.button>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Workspace Header Row */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+            className="flex items-center justify-between gap-4"
+          >
             <div className="flex items-center space-x-3">
-              <h1 className="text-2xl sm:text-3xl font-bold font-display text-[#1d4ed8] tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-black font-display bg-clip-text text-transparent bg-gradient-to-r from-[#1d4ed8] to-pryce-navy tracking-tight">
                 {activeMeta.label}
               </h1>
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.08, rotate: 90 }}
+                whileTap={{ scale: 0.94 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 20 }}
                 onClick={openCreateForCurrentView}
-                className="w-9 h-9 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white flex items-center justify-center shadow-sm transition-colors"
+                className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1d4ed8] text-white flex items-center justify-center shadow-md shadow-blue-600/25"
                 title={primaryActionLabel[activeView]}
               >
                 <Plus className="w-5 h-5" />
-              </button>
+              </motion.button>
             </div>
 
             <div className="flex items-center space-x-2">
@@ -713,8 +770,8 @@ export const DashboardPage: React.FC = () => {
                 onClick={() => setActiveView('overview')}
                 className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
                   activeView === 'overview'
-                    ? 'bg-blue-50 text-[#2563eb]'
-                    : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                    ? 'bg-blue-100/80 text-[#2563eb]'
+                    : 'bg-white border border-slate-200/70 text-slate-500 hover:bg-slate-100'
                 }`}
                 title="Workspace Overview"
               >
@@ -723,47 +780,83 @@ export const DashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowStatusInfo(!showStatusInfo)}
-                className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-xl bg-white border border-slate-200/70 hover:bg-slate-100 text-slate-500 flex items-center justify-center transition-colors"
                 title="Subscription Info"
               >
                 <Info className="w-4 h-4" />
               </button>
             </div>
+          </motion.div>
+
+          {/* Live Executive KPI Micro-Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[
+              { label: 'KYM Marketers', value: String(company.workspace.marketers.length), accent: 'text-[#2563eb]', bg: 'bg-blue-50', icon: <UserCheck className="w-4 h-4 text-[#2563eb]" /> },
+              { label: 'CRM Pipeline', value: `$${totalPipeline.toLocaleString()}`, accent: 'text-emerald-600', bg: 'bg-emerald-50', icon: <TrendingUp className="w-4 h-4 text-emerald-600" /> },
+              { label: 'Active Campaigns', value: String(company.workspace.campaigns.length), accent: 'text-indigo-600', bg: 'bg-indigo-50', icon: <Megaphone className="w-4 h-4 text-indigo-600" /> },
+              { label: 'Warehouse Units', value: totalStock.toLocaleString(), accent: 'text-amber-600', bg: 'bg-amber-50', icon: <Package className="w-4 h-4 text-amber-600" /> }
+            ].map((kpi, idx) => (
+              <motion.div
+                key={kpi.label}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: idx * 0.05 }}
+                whileHover={{ y: -2 }}
+                className="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-xs flex items-center justify-between"
+              >
+                <div>
+                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{kpi.label}</div>
+                  <div className={`text-xl sm:text-2xl font-black font-display mt-0.5 ${kpi.accent}`}>{kpi.value}</div>
+                </div>
+                <div className={`w-10 h-10 rounded-xl ${kpi.bg} flex items-center justify-center shrink-0`}>
+                  {kpi.icon}
+                </div>
+              </motion.div>
+            ))}
           </div>
 
-          {/* QUICK ACCESS Folder-Tab Row (matching reference UI's 4 folder cards) */}
+          {/* QUICK ACCESS Animated Folder-Tab Row */}
           <section className="space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
               Quick Access
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
-              {quickAccessFolders.map((folder) => {
+              {quickAccessFolders.map((folder, idx) => {
                 const unlocked = isUnlocked(folder.id);
                 const isBlueCard = activeView === folder.id || (activeView === 'overview' && folder.featured);
 
                 return (
-                  <button
+                  <motion.button
                     key={folder.id}
                     type="button"
+                    initial={{ opacity: 0, y: 18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, delay: 0.08 + idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    whileHover={{ y: -5, scale: 1.015 }}
+                    whileTap={{ scale: 0.985 }}
                     onClick={() => setActiveView(folder.id)}
                     className="text-left group focus:outline-none"
                   >
                     {/* Folder Tab Notch */}
                     <div
                       className={`w-20 h-3 rounded-t-xl transition-colors ${
-                        isBlueCard ? 'bg-[#2563eb]' : 'bg-[#f1f5f9] group-hover:bg-blue-100'
+                        isBlueCard ? 'bg-[#2563eb]' : 'bg-[#eef3fb] group-hover:bg-blue-100'
                       }`}
                     />
                     {/* Folder Body */}
                     <div
-                      className={`rounded-b-2xl rounded-tr-2xl p-5 transition-all h-[132px] flex flex-col justify-between ${
+                      className={`rounded-b-2xl rounded-tr-2xl p-5 transition-all h-[134px] flex flex-col justify-between relative overflow-hidden ${
                         isBlueCard
-                          ? 'bg-[#2563eb] text-white shadow-lg shadow-blue-600/20'
-                          : 'bg-[#f1f5f9] group-hover:bg-[#e8f0fe] text-slate-800'
+                          ? 'bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] text-white shadow-xl shadow-blue-600/25'
+                          : 'bg-[#eef3fb] group-hover:bg-[#e3ecfc] text-slate-800 border border-slate-200/60'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
+                      {isBlueCard && (
+                        <div className="absolute -right-8 -bottom-8 w-28 h-28 rounded-full bg-pryce-cyan/25 blur-2xl pointer-events-none" />
+                      )}
+
+                      <div className="flex items-center justify-between relative z-10">
                         <span
                           className={`text-[10px] font-bold uppercase tracking-wider ${
                             isBlueCard ? 'text-blue-100' : 'text-slate-500'
@@ -781,7 +874,7 @@ export const DashboardPage: React.FC = () => {
                                 className={`w-6 h-6 rounded-full text-[9px] font-bold flex items-center justify-center border-2 ${
                                   isBlueCard
                                     ? 'bg-white/20 text-white border-[#2563eb]'
-                                    : 'bg-white text-[#1d4ed8] border-[#f1f5f9]'
+                                    : 'bg-white text-[#1d4ed8] border-[#eef3fb] shadow-2xs'
                                 }`}
                               >
                                 {b}
@@ -791,7 +884,7 @@ export const DashboardPage: React.FC = () => {
                         )}
                       </div>
 
-                      <div>
+                      <div className="relative z-10">
                         <div
                           className={`text-[10px] font-bold uppercase tracking-wider ${
                             isBlueCard ? 'text-blue-200' : 'text-slate-400'
@@ -808,648 +901,710 @@ export const DashboardPage: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
           </section>
 
-          {/* Locked Module Gate */}
-          {activeLocked ? (
-            <div className="rounded-3xl border border-amber-200 bg-amber-50/60 p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 mx-auto flex items-center justify-center">
-                <Lock className="w-7 h-7" />
-              </div>
-              <h2 className="text-2xl font-black font-display text-pryce-navy">
-                {activeMeta.label} Is Locked
-              </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Your 7-day full trial has ended. Unsubscribed companies retain access to{' '}
-                <strong>2 modules</strong> (Recruitment &amp; KYM and CRM &amp; Commissions). Subscribe to unlock all 6 modules immediately.
-              </p>
-              <button
-                onClick={() => setShowUpgradeModal(true)}
-                className="inline-flex items-center space-x-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-sm px-7 py-3 rounded-full shadow-md transition-colors"
-              >
-                <span>Upgrade &amp; Unlock All Modules</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            /* ALL RECORDS / MODULE DATA TABLE (matching "ALL FILES" in reference UI) */
-            <section className="space-y-4">
-              <div className="flex items-center justify-between gap-4">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  {activeView === 'overview' ? 'All Workspace Records' : `${activeMeta.label} Records`}
+          {/* Animated Module Content Area */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeView + (activeLocked ? '-locked' : '-open')}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+            >
+              {activeLocked ? (
+                <div className="rounded-3xl border border-amber-200 bg-gradient-to-b from-amber-50/80 to-white p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-4 shadow-soft">
+                  <motion.div
+                    animate={{ rotate: [0, -6, 6, 0] }}
+                    transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 2 }}
+                    className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 mx-auto flex items-center justify-center"
+                  >
+                    <Lock className="w-7 h-7" />
+                  </motion.div>
+                  <h2 className="text-2xl font-black font-display text-pryce-navy">
+                    {activeMeta.label} Is Locked
+                  </h2>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    Your 7-day full trial has ended. Unsubscribed companies retain access to{' '}
+                    <strong>2 modules</strong> (Recruitment &amp; KYM and CRM &amp; Commissions). Subscribe to unlock all 6 modules immediately.
+                  </p>
+                  <motion.button
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => setShowUpgradeModal(true)}
+                    className="inline-flex items-center space-x-2 bg-gradient-to-r from-[#2563eb] to-pryce-navy text-white font-bold text-sm px-7 py-3 rounded-full shadow-md"
+                  >
+                    <span>Upgrade &amp; Unlock All Modules</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </motion.button>
                 </div>
-                <button
-                  type="button"
-                  onClick={openCreateForCurrentView}
-                  className="text-xs font-bold text-[#2563eb] hover:text-[#1d4ed8] inline-flex items-center space-x-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{primaryActionLabel[activeView].replace(/^\+\s*/, '')}</span>
-                </button>
-              </div>
-
-              {/* VIEW 0: OVERVIEW */}
-              {activeView === 'overview' && (
-                <div className="overflow-x-auto">
-                  {unifiedRecords.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3">
-                      <p className="text-sm font-semibold text-slate-700">
-                        Your production workspace is ready.
-                      </p>
-                      <p className="text-xs text-slate-500 max-w-md mx-auto">
-                        Add your first marketer for KYM verification, log a CRM lead, launch an AI marketing campaign, or track warehouse inventory.
-                      </p>
-                      <button
-                        onClick={openCreateForCurrentView}
-                        className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-sm"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add First Record</span>
-                      </button>
+              ) : (
+                <section className="bg-white rounded-3xl border border-slate-200/70 shadow-soft p-5 sm:p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      {activeView === 'overview' ? 'All Workspace Records' : `${activeMeta.label} Records`}
                     </div>
-                  ) : (
-                    <table className="w-full text-left border-collapse min-w-[620px]">
-                      <thead>
-                        <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          <th className="py-3 px-4">Name</th>
-                          <th className="py-3 px-4">Module</th>
-                          <th className="py-3 px-4">Owner / Scope</th>
-                          <th className="py-3 px-4">Details</th>
-                          <th className="py-3 px-4 text-right">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                        {unifiedRecords.map((row) => (
-                          <tr
-                            key={row.id}
-                            onClick={() => setActiveView(row.moduleId)}
-                            className="hover:bg-[#eef4ff] cursor-pointer transition-colors"
+                    <motion.button
+                      type="button"
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={openCreateForCurrentView}
+                      className="text-xs font-bold text-[#2563eb] hover:text-[#1d4ed8] bg-blue-50 hover:bg-blue-100 px-3.5 py-1.5 rounded-full inline-flex items-center space-x-1 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{primaryActionLabel[activeView].replace(/^\+\s*/, '')}</span>
+                    </motion.button>
+                  </div>
+
+                  {/* VIEW 0: OVERVIEW */}
+                  {activeView === 'overview' && (
+                    <div className="overflow-x-auto">
+                      {unifiedRecords.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3 bg-slate-50/50">
+                          <p className="text-sm font-bold text-pryce-navy">
+                            Welcome to {company.companyName}’s Workspace
+                          </p>
+                          <p className="text-xs text-slate-500 max-w-md mx-auto">
+                            Add your first marketer for KYM verification, log a CRM lead, launch an AI marketing campaign, or track warehouse inventory.
+                          </p>
+                          <motion.button
+                            whileHover={{ scale: 1.04 }}
+                            whileTap={{ scale: 0.96 }}
+                            onClick={openCreateForCurrentView}
+                            className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-md shadow-blue-600/20"
                           >
-                            <td className="py-3.5 px-4 font-semibold text-slate-800 flex items-center space-x-3">
-                              <span className={`w-2.5 h-2.5 rounded-sm ${row.color} shrink-0`} />
-                              <span>{row.name}</span>
-                            </td>
-                            <td className="py-3.5 px-4 text-slate-500">{row.moduleLabel}</td>
-                            <td className="py-3.5 px-4 text-slate-600">{row.owner}</td>
-                            <td className="py-3.5 px-4 text-slate-500">{row.detail}</td>
-                            <td className="py-3.5 px-4 text-right">
-                              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1d4ed8]">
-                                {row.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              )}
-
-              {/* VIEW 1: RECRUITMENT & KYM */}
-              {activeView === 'recruitment-kym' && (
-                <div className="overflow-x-auto">
-                  {filteredMarketers.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3">
-                      <p className="text-sm font-semibold text-slate-700">No marketers onboarded yet.</p>
-                      <button
-                        onClick={openCreateForCurrentView}
-                        className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Marketer for KYM Verification</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <table className="w-full text-left border-collapse min-w-[580px]">
-                      <thead>
-                        <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          <th className="py-3 px-4">Marketer Name</th>
-                          <th className="py-3 px-4">Role</th>
-                          <th className="py-3 px-4">Territory</th>
-                          <th className="py-3 px-4">QR Digital ID</th>
-                          <th className="py-3 px-4 text-right">KYM Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                        {filteredMarketers.map((m) => (
-                          <tr key={m.id} className="hover:bg-[#eef4ff] transition-colors">
-                            <td className="py-3.5 px-4 font-bold text-slate-800">{m.name}</td>
-                            <td className="py-3.5 px-4 text-slate-600">{m.role}</td>
-                            <td className="py-3.5 px-4 text-slate-500">{m.territory}</td>
-                            <td className="py-3.5 px-4 font-mono text-xs text-[#2563eb]">{m.qrId}</td>
-                            <td className="py-3.5 px-4 text-right">
-                              <span
-                                className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                                  m.kymStatus === 'Verified'
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : 'bg-amber-50 text-amber-700'
-                                }`}
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add First Record</span>
+                          </motion.button>
+                        </div>
+                      ) : (
+                        <table className="w-full text-left border-collapse min-w-[620px]">
+                          <thead>
+                            <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              <th className="py-3 px-4">Name</th>
+                              <th className="py-3 px-4">Module</th>
+                              <th className="py-3 px-4">Owner / Scope</th>
+                              <th className="py-3 px-4">Details</th>
+                              <th className="py-3 px-4 text-right">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                            {unifiedRecords.map((row, idx) => (
+                              <motion.tr
+                                key={row.id}
+                                initial={{ opacity: 0, y: 6 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.25, delay: idx * 0.03 }}
+                                onClick={() => setActiveView(row.moduleId)}
+                                className="hover:bg-[#eef4ff] cursor-pointer transition-colors"
                               >
-                                {m.kymStatus}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                                <td className="py-3.5 px-4 font-semibold text-slate-800 flex items-center space-x-3">
+                                  <span className={`w-2.5 h-2.5 rounded-sm ${row.color} shrink-0`} />
+                                  <span>{row.name}</span>
+                                </td>
+                                <td className="py-3.5 px-4 text-slate-500">{row.moduleLabel}</td>
+                                <td className="py-3.5 px-4 text-slate-600">{row.owner}</td>
+                                <td className="py-3.5 px-4 text-slate-500">{row.detail}</td>
+                                <td className="py-3.5 px-4 text-right">
+                                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1d4ed8]">
+                                    {row.status}
+                                  </span>
+                                </td>
+                              </motion.tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
 
-              {/* VIEW 2: CRM & COMMISSIONS */}
-              {activeView === 'crm-erp' && (
-                <div className="overflow-x-auto">
-                  {filteredLeads.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3">
-                      <p className="text-sm font-semibold text-slate-700">No CRM leads recorded yet.</p>
-                      <button
-                        onClick={openCreateForCurrentView}
-                        className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add First CRM Lead</span>
-                      </button>
+                  {/* VIEW 1: RECRUITMENT & KYM */}
+                  {activeView === 'recruitment-kym' && (
+                    <div className="overflow-x-auto">
+                      {filteredMarketers.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3 bg-slate-50/50">
+                          <p className="text-sm font-semibold text-slate-700">No marketers onboarded yet.</p>
+                          <button
+                            onClick={openCreateForCurrentView}
+                            className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-sm"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add Marketer for KYM Verification</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <table className="w-full text-left border-collapse min-w-[580px]">
+                          <thead>
+                            <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              <th className="py-3 px-4">Marketer Name</th>
+                              <th className="py-3 px-4">Role</th>
+                              <th className="py-3 px-4">Territory</th>
+                              <th className="py-3 px-4">QR Digital ID</th>
+                              <th className="py-3 px-4 text-right">KYM Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                            {filteredMarketers.map((m) => (
+                              <tr key={m.id} className="hover:bg-[#eef4ff] transition-colors">
+                                <td className="py-3.5 px-4 font-bold text-slate-800">{m.name}</td>
+                                <td className="py-3.5 px-4 text-slate-600">{m.role}</td>
+                                <td className="py-3.5 px-4 text-slate-500">{m.territory}</td>
+                                <td className="py-3.5 px-4 font-mono text-xs text-[#2563eb]">{m.qrId}</td>
+                                <td className="py-3.5 px-4 text-right">
+                                  <span
+                                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                                      m.kymStatus === 'Verified'
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-amber-50 text-amber-700'
+                                    }`}
+                                  >
+                                    {m.kymStatus}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                     </div>
-                  ) : (
-                    <table className="w-full text-left border-collapse min-w-[580px]">
-                      <thead>
-                        <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          <th className="py-3 px-4">Client / Prospect</th>
-                          <th className="py-3 px-4">Channel</th>
-                          <th className="py-3 px-4">Assigned Marketer</th>
-                          <th className="py-3 px-4">Deal Value</th>
-                          <th className="py-3 px-4 text-right">Stage</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                        {filteredLeads.map((l) => (
-                          <tr key={l.id} className="hover:bg-[#eef4ff] transition-colors">
-                            <td className="py-3.5 px-4 font-bold text-slate-800">{l.clientName}</td>
-                            <td className="py-3.5 px-4 text-slate-600">{l.channel}</td>
-                            <td className="py-3.5 px-4 text-slate-500">{l.assignedTo}</td>
-                            <td className="py-3.5 px-4 font-bold text-slate-800">${l.value.toLocaleString()}</td>
-                            <td className="py-3.5 px-4 text-right">
-                              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1d4ed8]">
-                                {l.stage}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
                   )}
-                </div>
-              )}
 
-              {/* VIEW 3: BRAND TRAINING */}
-              {activeView === 'brand-training' && (
-                <div className="overflow-x-auto">
-                  {filteredTraining.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3">
-                      <p className="text-sm font-semibold text-slate-700">No brand training modules added yet.</p>
-                      <button
-                        onClick={openCreateForCurrentView}
-                        className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Brand / Product Course</span>
-                      </button>
+                  {/* VIEW 2: CRM & COMMISSIONS */}
+                  {activeView === 'crm-erp' && (
+                    <div className="overflow-x-auto">
+                      {filteredLeads.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3 bg-slate-50/50">
+                          <p className="text-sm font-semibold text-slate-700">No CRM leads recorded yet.</p>
+                          <button
+                            onClick={openCreateForCurrentView}
+                            className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-sm"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add First CRM Lead</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <table className="w-full text-left border-collapse min-w-[580px]">
+                          <thead>
+                            <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              <th className="py-3 px-4">Client / Prospect</th>
+                              <th className="py-3 px-4">Channel</th>
+                              <th className="py-3 px-4">Assigned Marketer</th>
+                              <th className="py-3 px-4">Deal Value</th>
+                              <th className="py-3 px-4 text-right">Stage</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                            {filteredLeads.map((l) => (
+                              <tr key={l.id} className="hover:bg-[#eef4ff] transition-colors">
+                                <td className="py-3.5 px-4 font-bold text-slate-800">{l.clientName}</td>
+                                <td className="py-3.5 px-4 text-slate-600">{l.channel}</td>
+                                <td className="py-3.5 px-4 text-slate-500">{l.assignedTo}</td>
+                                <td className="py-3.5 px-4 font-bold text-slate-800">${l.value.toLocaleString()}</td>
+                                <td className="py-3.5 px-4 text-right">
+                                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1d4ed8]">
+                                    {l.stage}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                     </div>
-                  ) : (
-                    <table className="w-full text-left border-collapse min-w-[540px]">
-                      <thead>
-                        <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          <th className="py-3 px-4">Training Module</th>
-                          <th className="py-3 px-4">Category</th>
-                          <th className="py-3 px-4">Progress</th>
-                          <th className="py-3 px-4 text-right">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                        {filteredTraining.map((t) => (
-                          <tr key={t.id} className="hover:bg-[#eef4ff] transition-colors">
-                            <td className="py-3.5 px-4 font-bold text-slate-800">{t.title}</td>
-                            <td className="py-3.5 px-4 text-slate-600">{t.category}</td>
-                            <td className="py-3.5 px-4 text-slate-600">{t.progressPct}%</td>
-                            <td className="py-3.5 px-4 text-right">
-                              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
-                                {t.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
                   )}
-                </div>
-              )}
 
-              {/* VIEW 4: AI MARKETING SUITE */}
-              {activeView === 'marketing-tools' && (
-                <div className="overflow-x-auto">
-                  {filteredCampaigns.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3">
-                      <p className="text-sm font-semibold text-slate-700">No marketing campaigns or collateral launched yet.</p>
-                      <button
-                        onClick={openCreateForCurrentView}
-                        className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Launch Campaign / E-Brochure / E-Flyer</span>
-                      </button>
+                  {/* VIEW 3: BRAND TRAINING */}
+                  {activeView === 'brand-training' && (
+                    <div className="overflow-x-auto">
+                      {filteredTraining.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3 bg-slate-50/50">
+                          <p className="text-sm font-semibold text-slate-700">No brand training modules added yet.</p>
+                          <button
+                            onClick={openCreateForCurrentView}
+                            className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-sm"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add Brand / Product Course</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <table className="w-full text-left border-collapse min-w-[540px]">
+                          <thead>
+                            <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              <th className="py-3 px-4">Training Module</th>
+                              <th className="py-3 px-4">Category</th>
+                              <th className="py-3 px-4">Progress</th>
+                              <th className="py-3 px-4 text-right">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                            {filteredTraining.map((t) => (
+                              <tr key={t.id} className="hover:bg-[#eef4ff] transition-colors">
+                                <td className="py-3.5 px-4 font-bold text-slate-800">{t.title}</td>
+                                <td className="py-3.5 px-4 text-slate-600">{t.category}</td>
+                                <td className="py-3.5 px-4 text-slate-600">{t.progressPct}%</td>
+                                <td className="py-3.5 px-4 text-right">
+                                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                                    {t.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                     </div>
-                  ) : (
-                    <table className="w-full text-left border-collapse min-w-[540px]">
-                      <thead>
-                        <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          <th className="py-3 px-4">Campaign / Asset</th>
-                          <th className="py-3 px-4">Marketing Tool</th>
-                          <th className="py-3 px-4">Reach</th>
-                          <th className="py-3 px-4 text-right">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                        {filteredCampaigns.map((c) => (
-                          <tr key={c.id} className="hover:bg-[#eef4ff] transition-colors">
-                            <td className="py-3.5 px-4 font-bold text-slate-800">{c.name}</td>
-                            <td className="py-3.5 px-4 text-slate-600">{c.tool}</td>
-                            <td className="py-3.5 px-4 text-slate-500">{c.reach}</td>
-                            <td className="py-3.5 px-4 text-right">
-                              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
-                                {c.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
                   )}
-                </div>
-              )}
 
-              {/* VIEW 5: STOCK & MOVEMENT */}
-              {activeView === 'inventory-movement' && (
-                <div className="overflow-x-auto">
-                  {filteredInventory.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3">
-                      <p className="text-sm font-semibold text-slate-700">No inventory SKUs logged yet.</p>
-                      <button
-                        onClick={openCreateForCurrentView}
-                        className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Product Stock</span>
-                      </button>
+                  {/* VIEW 4: AI MARKETING SUITE */}
+                  {activeView === 'marketing-tools' && (
+                    <div className="overflow-x-auto">
+                      {filteredCampaigns.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3 bg-slate-50/50">
+                          <p className="text-sm font-semibold text-slate-700">No marketing campaigns or collateral launched yet.</p>
+                          <button
+                            onClick={openCreateForCurrentView}
+                            className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-sm"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Launch Campaign / E-Brochure / E-Flyer</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <table className="w-full text-left border-collapse min-w-[540px]">
+                          <thead>
+                            <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              <th className="py-3 px-4">Campaign / Asset</th>
+                              <th className="py-3 px-4">Marketing Tool</th>
+                              <th className="py-3 px-4">Reach</th>
+                              <th className="py-3 px-4 text-right">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                            {filteredCampaigns.map((c) => (
+                              <tr key={c.id} className="hover:bg-[#eef4ff] transition-colors">
+                                <td className="py-3.5 px-4 font-bold text-slate-800">{c.name}</td>
+                                <td className="py-3.5 px-4 text-slate-600">{c.tool}</td>
+                                <td className="py-3.5 px-4 text-slate-500">{c.reach}</td>
+                                <td className="py-3.5 px-4 text-right">
+                                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                                    {c.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                     </div>
-                  ) : (
-                    <table className="w-full text-left border-collapse min-w-[580px]">
-                      <thead>
-                        <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          <th className="py-3 px-4">SKU</th>
-                          <th className="py-3 px-4">Product</th>
-                          <th className="py-3 px-4">Warehouse Stock</th>
-                          <th className="py-3 px-4">Allocated to Marketers</th>
-                          <th className="py-3 px-4 text-right">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                        {filteredInventory.map((i) => (
-                          <tr key={i.id} className="hover:bg-[#eef4ff] transition-colors">
-                            <td className="py-3.5 px-4 font-mono text-xs text-[#2563eb]">{i.sku}</td>
-                            <td className="py-3.5 px-4 font-bold text-slate-800">{i.product}</td>
-                            <td className="py-3.5 px-4 text-slate-700 font-semibold">{i.warehouseStock} units</td>
-                            <td className="py-3.5 px-4 text-slate-500">{i.allocatedToMarketers} units</td>
-                            <td className="py-3.5 px-4 text-right">
-                              <span
-                                className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                                  i.status === 'Healthy'
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : 'bg-rose-50 text-rose-700'
-                                }`}
-                              >
-                                {i.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
                   )}
-                </div>
-              )}
 
-              {/* VIEW 6: SHOTORA-AI CALL CENTER */}
-              {activeView === 'shotora-ai' && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  <div className="p-6 rounded-2xl bg-[#f1f5f9] space-y-2">
-                    <Phone className="w-6 h-6 text-[#2563eb]" />
-                    <div className="text-[11px] font-bold uppercase text-slate-400">Assigned Phone Number</div>
-                    <div className="text-base font-bold text-slate-800">
-                      {company.workspace.shotoraChannels.phoneNumber}
+                  {/* VIEW 5: STOCK & MOVEMENT */}
+                  {activeView === 'inventory-movement' && (
+                    <div className="overflow-x-auto">
+                      {filteredInventory.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3 bg-slate-50/50">
+                          <p className="text-sm font-semibold text-slate-700">No inventory SKUs logged yet.</p>
+                          <button
+                            onClick={openCreateForCurrentView}
+                            className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-sm"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add Product Stock</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <table className="w-full text-left border-collapse min-w-[580px]">
+                          <thead>
+                            <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              <th className="py-3 px-4">SKU</th>
+                              <th className="py-3 px-4">Product</th>
+                              <th className="py-3 px-4">Warehouse Stock</th>
+                              <th className="py-3 px-4">Allocated to Marketers</th>
+                              <th className="py-3 px-4 text-right">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                            {filteredInventory.map((i) => (
+                              <tr key={i.id} className="hover:bg-[#eef4ff] transition-colors">
+                                <td className="py-3.5 px-4 font-mono text-xs text-[#2563eb]">{i.sku}</td>
+                                <td className="py-3.5 px-4 font-bold text-slate-800">{i.product}</td>
+                                <td className="py-3.5 px-4 text-slate-700 font-semibold">{i.warehouseStock} units</td>
+                                <td className="py-3.5 px-4 text-slate-500">{i.allocatedToMarketers} units</td>
+                                <td className="py-3.5 px-4 text-right">
+                                  <span
+                                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                                      i.status === 'Healthy'
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-rose-50 text-rose-700'
+                                    }`}
+                                  >
+                                    {i.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                     </div>
-                  </div>
-                  <div className="p-6 rounded-2xl bg-[#f1f5f9] space-y-2">
-                    <MessageSquare className="w-6 h-6 text-emerald-600" />
-                    <div className="text-[11px] font-bold uppercase text-slate-400">WhatsApp Business AI</div>
-                    <div className="text-base font-bold text-slate-800">
-                      {company.workspace.shotoraChannels.whatsappLine}
+                  )}
+
+                  {/* VIEW 6: SHOTORA-AI CALL CENTER */}
+                  {activeView === 'shotora-ai' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                      {[
+                        {
+                          icon: <Phone className="w-6 h-6 text-[#2563eb]" />,
+                          label: 'Assigned Phone Number',
+                          value: company.workspace.shotoraChannels.phoneNumber
+                        },
+                        {
+                          icon: <MessageSquare className="w-6 h-6 text-emerald-600" />,
+                          label: 'WhatsApp Business AI',
+                          value: company.workspace.shotoraChannels.whatsappLine
+                        },
+                        {
+                          icon: <Globe className="w-6 h-6 text-sky-600" />,
+                          label: 'Website AI Chat Widget',
+                          value: `${company.workspace.shotoraChannels.webChatStatus} (${company.workspace.shotoraChannels.avgResponseSec}s avg)`
+                        }
+                      ].map((ch, idx) => (
+                        <motion.div
+                          key={ch.label}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: idx * 0.08 }}
+                          whileHover={{ y: -3 }}
+                          className="p-6 rounded-2xl bg-[#f1f5f9] border border-slate-200/60 space-y-2"
+                        >
+                          {ch.icon}
+                          <div className="text-[11px] font-bold uppercase text-slate-400">{ch.label}</div>
+                          <div className="text-base font-bold text-slate-800">{ch.value}</div>
+                        </motion.div>
+                      ))}
                     </div>
-                  </div>
-                  <div className="p-6 rounded-2xl bg-[#f1f5f9] space-y-2">
-                    <Globe className="w-6 h-6 text-sky-600" />
-                    <div className="text-[11px] font-bold uppercase text-slate-400">Website AI Chat Widget</div>
-                    <div className="text-base font-bold text-slate-800">
-                      {company.workspace.shotoraChannels.webChatStatus} ({company.workspace.shotoraChannels.avgResponseSec}s avg)
-                    </div>
-                  </div>
-                </div>
+                  )}
+                </section>
               )}
-            </section>
-          )}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
-      {/* Create / Configure Record Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden">
-            <div className="bg-[#2563eb] px-6 py-4 text-white flex items-center justify-between">
-              <h3 className="font-bold text-base">Add Record to Production Database</h3>
-              <button onClick={() => setShowCreateModal(false)} className="text-white/80 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Module</label>
-                <select
-                  value={createTarget}
-                  onChange={(e) => setCreateTarget(e.target.value as ModuleId)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
-                >
-                  {access.unlockedModules.map((m) => (
-                    <option key={m} value={m}>
-                      {SIDEBAR_ITEMS.find((s) => s.id === m)?.label}
-                    </option>
-                  ))}
-                </select>
+      {/* Animated Create / Configure Record Modal */}
+      <AnimatePresence>
+        {showCreateModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+              className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden"
+            >
+              <div className="bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] px-6 py-4 text-white flex items-center justify-between">
+                <h3 className="font-bold text-base">Add Record to Production Database</h3>
+                <button onClick={() => setShowCreateModal(false)} className="text-white/80 hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
               </div>
 
-              {createTarget === 'recruitment-kym' && (
-                <>
-                  <input
-                    required
-                    placeholder="Marketer full name"
-                    value={marketerForm.name}
-                    onChange={(e) => setMarketerForm({ ...marketerForm, name: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                  <input
-                    placeholder="Role (e.g. Field Marketer / BDR)"
-                    value={marketerForm.role}
-                    onChange={(e) => setMarketerForm({ ...marketerForm, role: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                  <input
-                    placeholder="Territory (e.g. Lagos / Abuja)"
-                    value={marketerForm.territory}
-                    onChange={(e) => setMarketerForm({ ...marketerForm, territory: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                </>
-              )}
-
-              {createTarget === 'crm-erp' && (
-                <>
-                  <input
-                    required
-                    placeholder="Client / Prospect name"
-                    value={leadForm.clientName}
-                    onChange={(e) => setLeadForm({ ...leadForm, clientName: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
+              <form onSubmit={handleCreateSubmit} className="p-6 space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Module</label>
                   <select
-                    value={leadForm.channel}
-                    onChange={(e) => setLeadForm({ ...leadForm, channel: e.target.value })}
+                    value={createTarget}
+                    onChange={(e) => setCreateTarget(e.target.value as ModuleId)}
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
                   >
-                    <option value="ShotoraAI WhatsApp">ShotoraAI WhatsApp</option>
-                    <option value="ShotoraAI Phone">ShotoraAI Phone</option>
-                    <option value="Web Chat">Web Chat</option>
-                    <option value="Field Marketer">Field Marketer</option>
-                    <option value="Email Campaign">Email Campaign</option>
+                    {access.unlockedModules.map((m) => (
+                      <option key={m} value={m}>
+                        {SIDEBAR_ITEMS.find((s) => s.id === m)?.label}
+                      </option>
+                    ))}
                   </select>
-                  <input
-                    type="number"
-                    placeholder="Deal Value (USD)"
-                    value={leadForm.value}
-                    onChange={(e) => setLeadForm({ ...leadForm, value: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                </>
-              )}
+                </div>
 
-              {createTarget === 'marketing-tools' && (
-                <>
-                  <input
-                    required
-                    placeholder="Campaign / E-Brochure / E-Flyer title"
-                    value={campaignForm.name}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, name: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                  <select
-                    value={campaignForm.tool}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, tool: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
-                  >
-                    <option value="Email Engine">A. Email Engine</option>
-                    <option value="E-Brochure">B. E-Brochure</option>
-                    <option value="AI Digital Engine">C. AI Digital Engine</option>
-                    <option value="AI Social Media">D. AI Social Media</option>
-                    <option value="E-Flyer">E. E-Flyer</option>
-                  </select>
-                  <input
-                    placeholder="Target reach (e.g. 5,000 prospects)"
-                    value={campaignForm.reach}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, reach: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                </>
-              )}
+                {createTarget === 'recruitment-kym' && (
+                  <>
+                    <input
+                      required
+                      placeholder="Marketer full name"
+                      value={marketerForm.name}
+                      onChange={(e) => setMarketerForm({ ...marketerForm, name: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      placeholder="Role (e.g. Field Marketer / BDR)"
+                      value={marketerForm.role}
+                      onChange={(e) => setMarketerForm({ ...marketerForm, role: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      placeholder="Territory (e.g. Lagos / Abuja)"
+                      value={marketerForm.territory}
+                      onChange={(e) => setMarketerForm({ ...marketerForm, territory: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                  </>
+                )}
 
-              {createTarget === 'inventory-movement' && (
-                <>
-                  <input
-                    placeholder="SKU code"
-                    value={stockForm.sku}
-                    onChange={(e) => setStockForm({ ...stockForm, sku: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                  <input
-                    required
-                    placeholder="Product name"
-                    value={stockForm.product}
-                    onChange={(e) => setStockForm({ ...stockForm, product: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                  <input
-                    type="number"
-                    required
-                    placeholder="Warehouse stock units"
-                    value={stockForm.warehouseStock}
-                    onChange={(e) => setStockForm({ ...stockForm, warehouseStock: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                </>
-              )}
+                {createTarget === 'crm-erp' && (
+                  <>
+                    <input
+                      required
+                      placeholder="Client / Prospect name"
+                      value={leadForm.clientName}
+                      onChange={(e) => setLeadForm({ ...leadForm, clientName: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <select
+                      value={leadForm.channel}
+                      onChange={(e) => setLeadForm({ ...leadForm, channel: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                    >
+                      <option value="ShotoraAI WhatsApp">ShotoraAI WhatsApp</option>
+                      <option value="ShotoraAI Phone">ShotoraAI Phone</option>
+                      <option value="Web Chat">Web Chat</option>
+                      <option value="Field Marketer">Field Marketer</option>
+                      <option value="Email Campaign">Email Campaign</option>
+                    </select>
+                    <input
+                      type="number"
+                      placeholder="Deal Value (USD)"
+                      value={leadForm.value}
+                      onChange={(e) => setLeadForm({ ...leadForm, value: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                  </>
+                )}
 
-              {createTarget === 'brand-training' && (
-                <>
-                  <input
-                    required
-                    placeholder="Course / curriculum title"
-                    value={trainingForm.title}
-                    onChange={(e) => setTrainingForm({ ...trainingForm, title: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                  <input
-                    placeholder="Category (e.g. Brand Voice, CRM Training)"
-                    value={trainingForm.category}
-                    onChange={(e) => setTrainingForm({ ...trainingForm, category: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                </>
-              )}
+                {createTarget === 'marketing-tools' && (
+                  <>
+                    <input
+                      required
+                      placeholder="Campaign / E-Brochure / E-Flyer title"
+                      value={campaignForm.name}
+                      onChange={(e) => setCampaignForm({ ...campaignForm, name: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <select
+                      value={campaignForm.tool}
+                      onChange={(e) => setCampaignForm({ ...campaignForm, tool: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                    >
+                      <option value="Email Engine">A. Email Engine</option>
+                      <option value="E-Brochure">B. E-Brochure</option>
+                      <option value="AI Digital Engine">C. AI Digital Engine</option>
+                      <option value="AI Social Media">D. AI Social Media</option>
+                      <option value="E-Flyer">E. E-Flyer</option>
+                    </select>
+                    <input
+                      placeholder="Target reach (e.g. 5,000 prospects)"
+                      value={campaignForm.reach}
+                      onChange={(e) => setCampaignForm({ ...campaignForm, reach: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                  </>
+                )}
 
-              {createTarget === 'shotora-ai' && (
-                <>
-                  <input
-                    placeholder="Assigned Phone Number"
-                    value={shotoraForm.phoneNumber}
-                    onChange={(e) => setShotoraForm({ ...shotoraForm, phoneNumber: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                  <input
-                    placeholder="WhatsApp Business Line"
-                    value={shotoraForm.whatsappLine}
-                    onChange={(e) => setShotoraForm({ ...shotoraForm, whatsappLine: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                  <select
-                    value={shotoraForm.webChatStatus}
-                    onChange={(e) => setShotoraForm({ ...shotoraForm, webChatStatus: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
-                  >
-                    <option value="Active">Web Chat Active</option>
-                    <option value="Pending Setup">Pending Setup</option>
-                  </select>
-                </>
-              )}
+                {createTarget === 'inventory-movement' && (
+                  <>
+                    <input
+                      placeholder="SKU code"
+                      value={stockForm.sku}
+                      onChange={(e) => setStockForm({ ...stockForm, sku: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      required
+                      placeholder="Product name"
+                      value={stockForm.product}
+                      onChange={(e) => setStockForm({ ...stockForm, product: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      type="number"
+                      required
+                      placeholder="Warehouse stock units"
+                      value={stockForm.warehouseStock}
+                      onChange={(e) => setStockForm({ ...stockForm, warehouseStock: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                  </>
+                )}
 
-              <div className="flex justify-end space-x-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs sm:text-sm px-6 py-2.5 rounded-full shadow-sm disabled:opacity-50"
-                >
-                  {submitting ? 'Saving...' : 'Save'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                {createTarget === 'brand-training' && (
+                  <>
+                    <input
+                      required
+                      placeholder="Course / curriculum title"
+                      value={trainingForm.title}
+                      onChange={(e) => setTrainingForm({ ...trainingForm, title: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      placeholder="Category (e.g. Brand Voice, CRM Training)"
+                      value={trainingForm.category}
+                      onChange={(e) => setTrainingForm({ ...trainingForm, category: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                  </>
+                )}
 
-      {/* Subscription Upgrade Modal */}
-      {showUpgradeModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden">
-            <div className="bg-[#2563eb] px-6 py-5 text-white flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">Activate Pryce Subscription</h3>
-                <p className="text-xs text-blue-100 mt-0.5">Unlock all 6 modules for {company.companyName}</p>
-              </div>
-              <button onClick={() => setShowUpgradeModal(false)} className="text-white/80 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+                {createTarget === 'shotora-ai' && (
+                  <>
+                    <input
+                      placeholder="Assigned Phone Number"
+                      value={shotoraForm.phoneNumber}
+                      onChange={(e) => setShotoraForm({ ...shotoraForm, phoneNumber: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      placeholder="WhatsApp Business Line"
+                      value={shotoraForm.whatsappLine}
+                      onChange={(e) => setShotoraForm({ ...shotoraForm, whatsappLine: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <select
+                      value={shotoraForm.webChatStatus}
+                      onChange={(e) => setShotoraForm({ ...shotoraForm, webChatStatus: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                    >
+                      <option value="Active">Web Chat Active</option>
+                      <option value="Pending Setup">Pending Setup</option>
+                    </select>
+                  </>
+                )}
 
-            <div className="p-6 space-y-4">
-              <div className="flex gap-2 p-1 bg-slate-100 rounded-full">
-                <button
-                  type="button"
-                  onClick={() => setBillingCycle('monthly')}
-                  className={`flex-1 py-2 text-xs font-bold rounded-full ${
-                    billingCycle === 'monthly' ? 'bg-[#2563eb] text-white' : 'text-slate-600'
-                  }`}
-                >
-                  Monthly
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBillingCycle('annual')}
-                  className={`flex-1 py-2 text-xs font-bold rounded-full ${
-                    billingCycle === 'annual' ? 'bg-[#2563eb] text-white' : 'text-slate-600'
-                  }`}
-                >
-                  Annual (Save 15%)
-                </button>
-              </div>
-
-              <div className="space-y-2.5">
-                {[
-                  { id: 'growth' as const, name: 'Pryce Growth (1–5 Marketers)', desc: 'All 6 modules + ShotoraAI Web Chat' },
-                  { id: 'scale' as const, name: 'Pryce Scale (6–25 Marketers)', desc: 'Full ERP + ShotoraAI Phone, WhatsApp & Web Chat' },
-                  { id: 'enterprise' as const, name: 'Pryce Enterprise (25+ Marketers)', desc: 'Multi-warehouse stock, treasury rails & Enterprise ShotoraAI' }
-                ].map((tier) => (
+                <div className="flex justify-end space-x-2 pt-2">
                   <button
-                    key={tier.id}
                     type="button"
-                    onClick={() => setSelectedTier(tier.id)}
-                    className={`w-full text-left p-4 rounded-2xl border-2 transition-all ${
-                      selectedTier === tier.id ? 'border-[#2563eb] bg-blue-50/50' : 'border-slate-200'
+                    onClick={() => setShowCreateModal(false)}
+                    className="px-4 py-2 text-xs font-semibold text-slate-600"
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    type="submit"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                    disabled={submitting}
+                    className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs sm:text-sm px-6 py-2.5 rounded-full shadow-sm disabled:opacity-50"
+                  >
+                    {submitting ? 'Saving...' : 'Save'}
+                  </motion.button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Animated Subscription Upgrade Modal */}
+      <AnimatePresence>
+        {showUpgradeModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+              className="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden"
+            >
+              <div className="bg-gradient-to-r from-[#2563eb] to-pryce-navy px-6 py-5 text-white flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-bold">Activate Pryce Subscription</h3>
+                  <p className="text-xs text-blue-100 mt-0.5">Unlock all 6 modules for {company.companyName}</p>
+                </div>
+                <button onClick={() => setShowUpgradeModal(false)} className="text-white/80 hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-4">
+                <div className="flex gap-2 p-1 bg-slate-100 rounded-full">
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('monthly')}
+                    className={`flex-1 py-2 text-xs font-bold rounded-full transition-colors ${
+                      billingCycle === 'monthly' ? 'bg-[#2563eb] text-white' : 'text-slate-600'
                     }`}
                   >
-                    <div className="font-bold text-sm text-pryce-navy">{tier.name}</div>
-                    <div className="text-xs text-slate-500 mt-0.5">{tier.desc}</div>
+                    Monthly
                   </button>
-                ))}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('annual')}
+                    className={`flex-1 py-2 text-xs font-bold rounded-full transition-colors ${
+                      billingCycle === 'annual' ? 'bg-[#2563eb] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    Annual (Save 15%)
+                  </button>
+                </div>
 
-              <div className="flex justify-end space-x-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowUpgradeModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleActivateSubscription}
-                  className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-sm px-6 py-2.5 rounded-full shadow-md disabled:opacity-50"
-                >
-                  {submitting ? 'Activating...' : 'Activate Subscription'}
-                </button>
+                <div className="space-y-2.5">
+                  {[
+                    { id: 'growth' as const, name: 'Pryce Growth (1–5 Marketers)', desc: 'All 6 modules + ShotoraAI Web Chat' },
+                    { id: 'scale' as const, name: 'Pryce Scale (6–25 Marketers)', desc: 'Full ERP + ShotoraAI Phone, WhatsApp & Web Chat' },
+                    { id: 'enterprise' as const, name: 'Pryce Enterprise (25+ Marketers)', desc: 'Multi-warehouse stock, treasury rails & Enterprise ShotoraAI' }
+                  ].map((tier) => (
+                    <motion.button
+                      key={tier.id}
+                      type="button"
+                      whileHover={{ scale: 1.01 }}
+                      onClick={() => setSelectedTier(tier.id)}
+                      className={`w-full text-left p-4 rounded-2xl border-2 transition-all ${
+                        selectedTier === tier.id ? 'border-[#2563eb] bg-blue-50/50' : 'border-slate-200'
+                      }`}
+                    >
+                      <div className="font-bold text-sm text-pryce-navy">{tier.name}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">{tier.desc}</div>
+                    </motion.button>
+                  ))}
+                </div>
+
+                <div className="flex justify-end space-x-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowUpgradeModal(false)}
+                    className="px-4 py-2 text-xs font-semibold text-slate-600"
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                    disabled={submitting}
+                    onClick={handleActivateSubscription}
+                    className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-sm px-6 py-2.5 rounded-full shadow-md disabled:opacity-50"
+                  >
+                    {submitting ? 'Activating...' : 'Activate Subscription'}
+                  </motion.button>
+                </div>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
