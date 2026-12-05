@@ -12,11 +12,20 @@ let dbConnected = false;
 export function getDatabaseConfig(): PoolConfig | null {
   const connectionString =
     process.env.DATABASE_URL ||
+    process.env.DATABASE_PRIVATE_URL ||
     process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
     process.env.POSTGRESQL_URL ||
-    process.env.PRYCE_DATABASE_URL;
+    process.env.PRYCE_DATABASE_URL ||
+    process.env.DB_URL;
 
-  const hasDiscretePg = Boolean(process.env.PGHOST && process.env.PGDATABASE && process.env.PGUSER);
+  const pgHost = process.env.PGHOST || process.env.DB_HOST;
+  const pgPort = process.env.PGPORT || process.env.DB_PORT;
+  const pgDatabase = process.env.PGDATABASE || process.env.DB_NAME || process.env.POSTGRES_DB;
+  const pgUser = process.env.PGUSER || process.env.DB_USER || process.env.POSTGRES_USER;
+  const pgPassword = process.env.PGPASSWORD || process.env.DB_PASSWORD || process.env.POSTGRES_PASSWORD;
+
+  const hasDiscretePg = Boolean(pgHost && pgDatabase && pgUser);
 
   if (!connectionString && !hasDiscretePg) {
     return null;
@@ -40,11 +49,11 @@ export function getDatabaseConfig(): PoolConfig | null {
   }
 
   return {
-    host: process.env.PGHOST,
-    port: process.env.PGPORT ? Number(process.env.PGPORT) : 5432,
-    database: process.env.PGDATABASE,
-    user: process.env.PGUSER,
-    password: process.env.PGPASSWORD,
+    host: pgHost,
+    port: pgPort ? Number(pgPort) : 5432,
+    database: pgDatabase,
+    user: pgUser,
+    password: pgPassword,
     ssl,
     max: 10,
     idleTimeoutMillis: 30000,
