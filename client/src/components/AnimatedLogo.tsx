@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useSiteConfig } from '../context/SiteConfigContext';
 
 interface AnimatedLogoProps {
   subtitle?: string;
@@ -12,6 +13,7 @@ export const AnimatedLogo: React.FC<AnimatedLogoProps> = ({
   size = 'md',
   variant = 'default'
 }) => {
+  const { settings } = useSiteConfig();
   const boxSize = size === 'sm' ? 'w-9 h-9' : 'w-9 h-9 sm:w-10 sm:h-10';
   const imgSize = size === 'sm' ? 'w-6 h-6' : 'w-7 h-7 sm:w-8 sm:h-8';
 
@@ -40,8 +42,8 @@ export const AnimatedLogo: React.FC<AnimatedLogoProps> = ({
 
         {/* Floating Pryce Emblem */}
         <motion.img
-          src="/assets/favicon-128x128.png"
-          alt="Pryce Emblem"
+          src={settings.logoUrl || '/assets/favicon-128x128.png'}
+          alt={settings.shortName || 'Pryce'}
           animate={{ y: [0, -1.5, 0] }}
           transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
           className={`${imgSize} object-contain relative z-10 drop-shadow-sm`}
@@ -59,7 +61,7 @@ export const AnimatedLogo: React.FC<AnimatedLogoProps> = ({
               : 'bg-gradient-to-r from-pryce-navy via-pryce-blue to-pryce-navy'
           }`}
         >
-          Pryce
+          {settings.shortName || 'Pryce'}
         </span>
         <span className="text-[9px] sm:text-[10px] font-semibold tracking-wider text-slate-400 uppercase mt-0.5 truncate max-w-[150px] sm:max-w-[200px]">
           {subtitle}

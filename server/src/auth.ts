@@ -658,4 +658,72 @@ export class CompanyStore {
     this.writeAllJson(list);
     return next;
   }
+
+  async listAllCompanies(): Promise<CompanyRecord[]> {
+    if (isPostgresActive()) {
+      const res = await getPool()!.query('SELECT * FROM companies ORDER BY created_at DESC');
+      return Promise.all(res.rows.map((r: any) => this.hydrateCompanyFromPg(r)));
+    }
+    return this.readAllJson();
+  }
+
+  async adminUpdateSubscription(
+    companyId: string,
+    opts: {
+      mode: 'activate' | 'extend_trial' | 'limit';
+      tier?: 'growth' | 'scale' | 'enterprise';
+      billingCycle?: 'monthly' | 'annual';
+      trialDays?: number;
+    }
+  ): Promise<CompanyRecord | null> {
+    const now = Date.now();
+    if (opts.mode === 'activate') {
+      return this.activateSubscription(
+        companyId,
+        opts.tier || 'scale',
+        opts.billingCycle || 'monthly'
+      );
+    }
+
+    const newTrialEndsAt =
+      opts.mode === 'extend_trial'
+        ? new Date(now + (opts.trialDays || 7) * 24 * 60 * 60 * 1000).toISOString()
+        : new Date(now - 60 * 1000).toISOString();
+
+    if (isPostgresActive()) {
+      await getPool()!.query(
+        `UPDATE companies
+         SET subscription_status = 'trial', subscription_tier = NULL, billing_cycle = NULL, subscribed_at = NULL, trial_ends_at = $2
+         WHERE id = $1`,
+        [companyId, newTrialEndsAt]
+      );
+      return (await this.findById(companyId)) || null;
+    }
+
+    const list = this.readAllJson();
+    const idx = list.findIndex((c) => c.id === companyId);
+    if (idx === -1) return null;
+    list[idx] = {
+      ...list[idx],
+      subscriptionStatus: 'trial',
+      subscriptionTier: null,
+      billingCycle: null,
+      subscribedAt: null,
+      trialEndsAt: newTrialEndsAt
+    };
+    this.writeAllJson(list);
+    return list[idx];
+  }
+
+  async deleteCompany(companyId: string): Promise<boolean> {
+    if (isPostgresActive()) {
+      const res = await getPool()!.query('DELETE FROM companies WHERE id = $1', [companyId]);
+      return (res.rowCount || 0) > 0;
+    }
+    const list = this.readAllJson();
+    const filtered = list.filter((c) => c.id !== companyId);
+    if (filtered.length === list.length) return false;
+    this.writeAllJson(filtered);
+    return true;
+  }
 }

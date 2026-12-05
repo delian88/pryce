@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Phone, MapPin, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { coreSolutions, siteMetadata } from '../data/content';
+import { useSiteConfig } from '../context/SiteConfigContext';
 
 export const Footer: React.FC = () => {
+  const { settings } = useSiteConfig();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -45,7 +47,7 @@ export const Footer: React.FC = () => {
             <Link to="/" className="flex items-center space-x-3 group">
               <div className="w-10 h-10 rounded-xl overflow-hidden shadow-md flex items-center justify-center bg-pryce-navy">
                 <img
-                  src="/assets/favicon-128x128.png"
+                  src={settings.logoUrl || '/assets/favicon-128x128.png'}
                   alt="Pryce Emblem"
                   className="w-8 h-8 object-contain"
                 />
@@ -61,7 +63,7 @@ export const Footer: React.FC = () => {
             </Link>
 
             <p className="text-sm text-slate-400 leading-relaxed pr-6">
-              {siteMetadata.footerTagline}
+              {settings.footerTagline}
             </p>
 
             <div className="pt-2 flex items-center space-x-3 text-xs text-slate-400">

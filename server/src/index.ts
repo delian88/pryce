@@ -7,6 +7,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { getPool, initDatabase, isPostgresActive } from './db.js';
 import {
+  AdminStore,
+  AdminUserRecord,
+  createAdminToken,
+  verifyAdminToken
+} from './adminStore.js';
+import {
   ALL_MODULES,
   CompanyRecord,
   CompanyStore,
@@ -26,10 +32,10 @@ const PORT = process.env.PORT || 5000;
 
 app.use(cors({
   origin: '*',
-  methods: ['GET', 'POST', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 // Fallback directory when DATABASE_URL is not set
 const DATA_DIR = process.env.DATA_DIR
@@ -43,9 +49,43 @@ if (!fs.existsSync(SUBMISSIONS_FILE)) {
   fs.writeFileSync(SUBMISSIONS_FILE, JSON.stringify([], null, 2), 'utf-8');
 }
 const companyStore = new CompanyStore(DATA_DIR);
+const adminStore = new AdminStore(DATA_DIR);
 
 interface AuthenticatedRequest extends Request {
   company?: CompanyRecord;
+  admin?: AdminUserRecord;
+}
+
+function getClientIp(req: Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string') return fwd.split(',')[0].trim();
+  return req.socket.remoteAddress || 'unknown';
+}
+
+async function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    if (!token) {
+      res.status(401).json({ success: false, message: 'Admin authentication required.' });
+      return;
+    }
+    const verified = verifyAdminToken(token);
+    if (!verified) {
+      res.status(401).json({ success: false, message: 'Admin session expired or invalid.' });
+      return;
+    }
+    const admin = await adminStore.findAdminById(verified.sub);
+    if (!admin) {
+      res.status(401).json({ success: false, message: 'Admin account not found.' });
+      return;
+    }
+    req.admin = admin;
+    next();
+  } catch (err) {
+    console.error('[AdminAuth] Error:', err);
+    res.status(500).json({ success: false, message: 'Internal admin auth error.' });
+  }
 }
 
 async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
@@ -289,6 +329,15 @@ app.post('/api/auth/register', async (req: Request, res: Response): Promise<void
       industry: company.industry
     });
 
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: company.email,
+      action: 'COMPANY_REGISTERED',
+      target: company.companyName,
+      details: { companyId: company.id, industry: company.industry },
+      ipAddress: getClientIp(req)
+    });
+
     res.status(201).json({
       success: true,
       message: 'Company registered! Your 7-day full-access trial for all 6 modules is now active.',
@@ -315,6 +364,14 @@ app.post('/api/auth/login', async (req: Request, res: Response): Promise<void> =
 
     const company = await companyStore.findByEmail(parsed.data.email);
     if (!company) {
+      await adminStore.logAudit({
+        actorType: 'company',
+        actorEmail: parsed.data.email,
+        action: 'USER_LOGIN_FAILED',
+        target: 'Company Portal',
+        details: { reason: 'Account not found' },
+        ipAddress: getClientIp(req)
+      });
       res.status(401).json({
         success: false,
         message: 'No company account found for this email. Please register your company first.'
@@ -322,6 +379,14 @@ app.post('/api/auth/login', async (req: Request, res: Response): Promise<void> =
       return;
     }
     if (!verifyPassword(parsed.data.password, company.passwordHash)) {
+      await adminStore.logAudit({
+        actorType: 'company',
+        actorEmail: company.email,
+        action: 'USER_LOGIN_FAILED',
+        target: company.companyName,
+        details: { reason: 'Incorrect password' },
+        ipAddress: getClientIp(req)
+      });
       res.status(401).json({
         success: false,
         message: 'Incorrect password. Please try again.'
@@ -331,6 +396,15 @@ app.post('/api/auth/login', async (req: Request, res: Response): Promise<void> =
 
     const token = createAuthToken(company.id, company.email);
     const access = computeAccessState(company);
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: company.email,
+      action: 'USER_LOGIN_SUCCESS',
+      target: company.companyName,
+      details: { status: access.effectiveStatus, unlockedModules: access.unlockedModules.length },
+      ipAddress: getClientIp(req)
+    });
 
     res.json({
       success: true,
@@ -384,6 +458,34 @@ app.post('/api/dashboard/subscribe', requireAuth, async (req: AuthenticatedReque
       billingCycle: parsed.data.billingCycle
     });
 
+    const packages = await adminStore.listPackages();
+    const matchedPkg = packages.find((p) => p.slug === parsed.data.tier);
+    const amount = matchedPkg
+      ? parsed.data.billingCycle === 'annual'
+        ? matchedPkg.annualPrice
+        : matchedPkg.monthlyPrice
+      : 0;
+
+    await adminStore.createPayment({
+      companyId: updated.id,
+      companyName: updated.companyName,
+      tier: parsed.data.tier,
+      billingCycle: parsed.data.billingCycle,
+      amount,
+      currency: matchedPkg?.currency || 'USD',
+      status: 'Paid',
+      method: 'Self-Service Subscription'
+    });
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: updated.email,
+      action: 'SUBSCRIPTION_ACTIVATED',
+      target: updated.companyName,
+      details: { tier: parsed.data.tier, billingCycle: parsed.data.billingCycle, amount },
+      ipAddress: getClientIp(req)
+    });
+
     res.json({
       success: true,
       message: `Subscription activated on Pryce ${parsed.data.tier.toUpperCase()} (${parsed.data.billingCycle}). All 6 modules are now unlocked.`,
@@ -427,6 +529,351 @@ app.post('/api/dashboard/workspace/:moduleId', requireAuth, async (req: Authenti
   }
 });
 
+// Public Site Config (live logo, site contents & active packages)
+app.get('/api/public/site-config', async (_req: Request, res: Response) => {
+  try {
+    const [settings, packages] = await Promise.all([
+      adminStore.getSiteSettings(),
+      adminStore.listPackages()
+    ]);
+    res.json({
+      success: true,
+      settings,
+      packages: packages.filter((p) => p.isActive)
+    });
+  } catch (err) {
+    console.error('[SiteConfig] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to load site configuration.' });
+  }
+});
+
+// ==================== SUPER ADMIN ROUTES ====================
+app.post('/api/admin/login', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, message: 'Valid admin email and password required.' });
+      return;
+    }
+    const admin = await adminStore.authenticateAdmin(parsed.data.email, parsed.data.password);
+    if (!admin) {
+      await adminStore.logAudit({
+        actorType: 'admin',
+        actorEmail: parsed.data.email,
+        action: 'ADMIN_LOGIN_FAILED',
+        target: 'Admin Portal',
+        ipAddress: getClientIp(req)
+      });
+      res.status(401).json({ success: false, message: 'Invalid admin email or password.' });
+      return;
+    }
+
+    const token = createAdminToken(admin.id, admin.email);
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: admin.email,
+      action: 'ADMIN_LOGIN_SUCCESS',
+      target: 'Admin Portal',
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({
+      success: true,
+      token,
+      admin: {
+        id: admin.id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role,
+        lastLoginAt: admin.lastLoginAt
+      }
+    });
+  } catch (err) {
+    console.error('[AdminLogin] Error:', err);
+    res.status(500).json({ success: false, message: 'Admin login failed.' });
+  }
+});
+
+app.get('/api/admin/me', requireAdmin, (req: AuthenticatedRequest, res: Response) => {
+  const a = req.admin!;
+  res.json({
+    success: true,
+    admin: { id: a.id, name: a.name, email: a.email, role: a.role, lastLoginAt: a.lastLoginAt }
+  });
+});
+
+app.get('/api/admin/overview', requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const [companies, packages, payments, auditLogs, settings] = await Promise.all([
+      companyStore.listAllCompanies(),
+      adminStore.listPackages(),
+      adminStore.listPayments(),
+      adminStore.listAuditLogs(150),
+      adminStore.getSiteSettings()
+    ]);
+
+    let submissions: any[] = [];
+    if (isPostgresActive()) {
+      const subRes = await getPool()!.query(
+        'SELECT id, type, payload, created_at FROM submissions ORDER BY created_at DESC LIMIT 100'
+      );
+      submissions = subRes.rows.map((r: any) => ({
+        id: r.id,
+        type: r.type,
+        timestamp: new Date(r.created_at).toISOString(),
+        ...(r.payload || {})
+      }));
+    } else {
+      try {
+        submissions = JSON.parse(fs.readFileSync(SUBMISSIONS_FILE, 'utf-8'));
+      } catch {
+        submissions = [];
+      }
+    }
+
+    const enrichedUsers = companies.map((c) => {
+      const access = computeAccessState(c);
+      return {
+        ...sanitizeCompany(c),
+        access
+      };
+    });
+
+    const activeSubs = enrichedUsers.filter((u) => u.access.effectiveStatus === 'active').length;
+    const trialUsers = enrichedUsers.filter((u) => u.access.effectiveStatus === 'trial').length;
+    const limitedUsers = enrichedUsers.filter((u) => u.access.effectiveStatus === 'limited').length;
+    const totalRevenue = payments
+      .filter((p) => p.status === 'Paid')
+      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const pendingRevenue = payments
+      .filter((p) => p.status === 'Pending')
+      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+    res.json({
+      success: true,
+      database: isPostgresActive() ? 'postgresql' : 'json',
+      metrics: {
+        totalCompanies: enrichedUsers.length,
+        activeSubscriptions: activeSubs,
+        activeTrials: trialUsers,
+        limitedAccounts: limitedUsers,
+        totalRevenue,
+        pendingRevenue,
+        totalPackages: packages.length,
+        totalSubmissions: submissions.length
+      },
+      users: enrichedUsers,
+      packages,
+      payments,
+      auditLogs,
+      submissions,
+      settings
+    });
+  } catch (err) {
+    console.error('[AdminOverview] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to load admin overview.' });
+  }
+});
+
+app.patch('/api/admin/users/:id/subscription', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const { mode, tier, billingCycle, trialDays } = req.body || {};
+    if (!['activate', 'extend_trial', 'limit'].includes(mode)) {
+      res.status(400).json({ success: false, message: 'Invalid subscription update mode.' });
+      return;
+    }
+    const companyId = String(req.params.id);
+    const updated = await companyStore.adminUpdateSubscription(companyId, {
+      mode,
+      tier,
+      billingCycle,
+      trialDays: trialDays ? Number(trialDays) : 7
+    });
+    if (!updated) {
+      res.status(404).json({ success: false, message: 'Company not found.' });
+      return;
+    }
+
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: `ADMIN_SUBSCRIPTION_${String(mode).toUpperCase()}`,
+      target: updated.companyName,
+      details: { companyId: updated.id, mode, tier, billingCycle, trialDays },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({
+      success: true,
+      user: { ...sanitizeCompany(updated), access: computeAccessState(updated) }
+    });
+  } catch (err) {
+    console.error('[AdminSubUpdate] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to update company subscription.' });
+  }
+});
+
+app.delete('/api/admin/users/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const companyId = String(req.params.id);
+    const existing = await companyStore.findById(companyId);
+    if (!existing) {
+      res.status(404).json({ success: false, message: 'Company not found.' });
+      return;
+    }
+    await companyStore.deleteCompany(companyId);
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: 'COMPANY_DELETED',
+      target: existing.companyName,
+      details: { companyId: existing.id, email: existing.email },
+      ipAddress: getClientIp(req)
+    });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[AdminDeleteUser] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to delete company.' });
+  }
+});
+
+app.post('/api/admin/packages', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body || {};
+    if (!body.name) {
+      res.status(400).json({ success: false, message: 'Package name is required.' });
+      return;
+    }
+    const pkg = await adminStore.upsertPackage(body);
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: body.id ? 'PACKAGE_UPDATED' : 'PACKAGE_CREATED',
+      target: pkg.name,
+      details: { id: pkg.id, monthlyPrice: pkg.monthlyPrice, annualPrice: pkg.annualPrice, currency: pkg.currency },
+      ipAddress: getClientIp(req)
+    });
+    res.status(201).json({ success: true, package: pkg });
+  } catch (err) {
+    console.error('[AdminPackage] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to save package.' });
+  }
+});
+
+app.delete('/api/admin/packages/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const pkgId = String(req.params.id);
+    await adminStore.deletePackage(pkgId);
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: 'PACKAGE_DELETED',
+      target: pkgId,
+      ipAddress: getClientIp(req)
+    });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[AdminDeletePkg] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to delete package.' });
+  }
+});
+
+app.put('/api/admin/site-settings', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const updated = await adminStore.updateSiteSettings(req.body || {});
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: 'SITE_CONTENT_UPDATED',
+      target: 'Live Website & Logo',
+      details: { updatedKeys: Object.keys(req.body || {}) },
+      ipAddress: getClientIp(req)
+    });
+    res.json({ success: true, settings: updated });
+  } catch (err) {
+    console.error('[AdminSettings] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to update site settings.' });
+  }
+});
+
+app.post('/api/admin/payments', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body || {};
+    if (!body.companyName) {
+      res.status(400).json({ success: false, message: 'Company name is required.' });
+      return;
+    }
+    const payment = await adminStore.createPayment({
+      companyId: body.companyId || null,
+      companyName: body.companyName,
+      tier: body.tier || 'scale',
+      billingCycle: body.billingCycle || 'monthly',
+      amount: Number(body.amount) || 0,
+      currency: body.currency || 'USD',
+      status: body.status || 'Paid',
+      reference: body.reference,
+      method: body.method || 'Bank Transfer'
+    });
+
+    if (payment.status === 'Paid' && payment.companyId && ['growth', 'scale', 'enterprise'].includes(payment.tier)) {
+      await companyStore.activateSubscription(
+        payment.companyId,
+        payment.tier as 'growth' | 'scale' | 'enterprise',
+        payment.billingCycle
+      );
+    }
+
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: 'PAYMENT_RECORDED',
+      target: payment.companyName,
+      details: { amount: payment.amount, currency: payment.currency, status: payment.status, reference: payment.reference },
+      ipAddress: getClientIp(req)
+    });
+
+    res.status(201).json({ success: true, payment });
+  } catch (err) {
+    console.error('[AdminPayment] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to record payment.' });
+  }
+});
+
+app.patch('/api/admin/payments/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const status = req.body?.status;
+    if (!['Paid', 'Pending', 'Failed', 'Refunded'].includes(status)) {
+      res.status(400).json({ success: false, message: 'Invalid payment status.' });
+      return;
+    }
+    const paymentId = String(req.params.id);
+    const updated = await adminStore.updatePaymentStatus(paymentId, status);
+    if (!updated) {
+      res.status(404).json({ success: false, message: 'Payment not found.' });
+      return;
+    }
+    if (status === 'Paid' && updated.companyId && ['growth', 'scale', 'enterprise'].includes(updated.tier)) {
+      await companyStore.activateSubscription(
+        updated.companyId,
+        updated.tier as 'growth' | 'scale' | 'enterprise',
+        updated.billingCycle
+      );
+    }
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: 'PAYMENT_STATUS_UPDATED',
+      target: updated.companyName,
+      details: { paymentId: updated.id, status },
+      ipAddress: getClientIp(req)
+    });
+    res.json({ success: true, payment: updated });
+  } catch (err) {
+    console.error('[AdminPaymentStatus] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to update payment status.' });
+  }
+});
+
 app.get('/api/submissions', async (_req: Request, res: Response) => {
   if (isPostgresActive()) {
     try {
@@ -462,6 +909,7 @@ if (fs.existsSync(path.join(CLIENT_DIST_DIR, 'index.html'))) {
 
 async function startServer() {
   await initDatabase();
+  await adminStore.bootstrapDefaults();
   app.listen(PORT, () => {
     console.log(`[Pryce Backend API] Running on http://localhost:${PORT}`);
   });

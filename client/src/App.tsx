@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { SiteConfigProvider } from './context/SiteConfigContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { EvaluationModal } from './components/EvaluationModal';
@@ -10,6 +11,8 @@ import { PricingPage } from './pages/PricingPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { AdminLoginPage } from './pages/AdminLoginPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { MarketingOutsourcingPage } from './pages/MarketingOutsourcingPage';
 import { SalesRepOutsourcingPage } from './pages/SalesRepOutsourcingPage';
 import { OmnichannelCxPage } from './pages/OmnichannelCxPage';
@@ -28,7 +31,8 @@ function ScrollToTop() {
 
 function AppShell() {
   const location = useLocation();
-  const isFullScreenDashboard = location.pathname.startsWith('/dashboard');
+  const isFullScreenApp =
+    location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/admin');
 
   const [isEvaluationOpen, setIsEvaluationOpen] = useState(false);
   const [modalPreset, setModalPreset] = useState<{
@@ -46,7 +50,7 @@ function AppShell() {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-slate-800">
-      {!isFullScreenDashboard && <Navbar onOpenEvaluation={handleOpenEvaluation} />}
+      {!isFullScreenApp && <Navbar onOpenEvaluation={handleOpenEvaluation} />}
       <main className="flex-grow">
         <Routes>
           <Route path="/" element={<Home onOpenEvaluation={handleOpenEvaluation} />} />
@@ -55,6 +59,8 @@ function AppShell() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/services/marketing-outsourcing" element={<MarketingOutsourcingPage onOpenEvaluation={handleOpenEvaluation} />} />
           <Route path="/services/sales-rep-outsourcing" element={<SalesRepOutsourcingPage onOpenEvaluation={handleOpenEvaluation} />} />
           <Route path="/services/omnichannel-cx" element={<OmnichannelCxPage onOpenEvaluation={handleOpenEvaluation} />} />
@@ -65,7 +71,7 @@ function AppShell() {
           <Route path="*" element={<Home onOpenEvaluation={handleOpenEvaluation} />} />
         </Routes>
       </main>
-      {!isFullScreenDashboard && <Footer />}
+      {!isFullScreenApp && <Footer />}
       <EvaluationModal
         isOpen={isEvaluationOpen}
         onClose={() => setIsEvaluationOpen(false)}
@@ -78,12 +84,14 @@ function AppShell() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <ScrollToTop />
-        <AppShell />
-      </BrowserRouter>
-    </AuthProvider>
+    <SiteConfigProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <AppShell />
+        </BrowserRouter>
+      </AuthProvider>
+    </SiteConfigProvider>
   );
 }
 

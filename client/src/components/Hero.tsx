@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, CheckCircle2, ShieldCheck, TrendingUp, Bot, Zap } from 'lucide-react';
 import { heroContent } from '../data/content';
+import { useSiteConfig } from '../context/SiteConfigContext';
 
 interface HeroProps {
   onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
 }
 
 export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
+  const { settings } = useSiteConfig();
   const [keywordIndex, setKeywordIndex] = useState(0);
 
   useEffect(() => {
@@ -40,11 +42,11 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-pryce-blue"></span>
               </span>
               <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-pryce-navy whitespace-nowrap">
-                {heroContent.badgeLeft}
+                {settings.heroBadgeLeft}
               </span>
               <span className="text-slate-300">|</span>
               <span className="text-[11px] sm:text-xs font-medium text-slate-600 truncate">
-                {heroContent.badgeRight}
+                {settings.heroBadgeRight}
               </span>
             </motion.div>
 
@@ -55,7 +57,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
               transition={{ duration: 0.6, delay: 0.1, ease: 'easeOut' }}
               className="text-2xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-[3.4rem] 2xl:text-6xl font-black font-display text-pryce-navy tracking-tight leading-[1.16] break-words"
             >
-              {heroContent.headlinePrefix}{' '}
+              {settings.heroHeadlinePrefix}{' '}
               <span className="relative inline-flex overflow-hidden align-baseline min-h-[1.22em]">
                 <AnimatePresence mode="wait">
                   <motion.span
@@ -73,7 +75,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
                   </motion.span>
                 </AnimatePresence>
               </span>
-              {heroContent.headlineSuffix}
+              {settings.heroHeadlineSuffix}
             </motion.h1>
 
             {/* Sub-headline */}
@@ -83,7 +85,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
               transition={{ duration: 0.6, delay: 0.25, ease: 'easeOut' }}
               className="text-sm sm:text-base lg:text-base xl:text-lg text-slate-600 leading-relaxed font-normal max-w-2xl xl:max-w-3xl"
             >
-              {heroContent.subheadline}
+              {settings.heroSubheadline}
             </motion.p>
 
             {/* Callout box */}
