@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, CheckCircle2, Sparkles, Send, Building, Mail, User, Target } from 'lucide-react';
+import { X, CheckCircle2, Send, Building, Mail, User, Target } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 interface EvaluationModalProps {
@@ -82,7 +82,6 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
             <X className="w-5 h-5" />
           </button>
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-semibold mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-cyan-200" />
             <span>Complimentary Assessment</span>
           </div>
           <h3 className="text-xl sm:text-2xl font-bold font-display text-white pr-8">

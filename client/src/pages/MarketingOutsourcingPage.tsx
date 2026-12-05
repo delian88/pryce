@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { marketingOutsourcingDetail } from '../data/content';
-import { Megaphone, CheckCircle2, ArrowRight, Sparkles, TrendingUp, BarChart3, Target, ShieldCheck } from 'lucide-react';
+import { Megaphone, CheckCircle2, ArrowRight, TrendingUp, BarChart3, Target, ShieldCheck } from 'lucide-react';
 
 interface Props {
   onOpenEvaluation: () => void;
@@ -20,7 +20,7 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl space-y-6">
             <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-blue-100/80 text-xs font-bold text-pryce-blue uppercase tracking-wider">
-              <Sparkles className="w-4 h-4 text-pryce-cyan" />
+              
               <span>Flagship Commercial Offering</span>
             </div>
 

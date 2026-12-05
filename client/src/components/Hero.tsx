@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, CheckCircle2, ShieldCheck, Sparkles, TrendingUp, Users, Headphones, Zap } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ShieldCheck, TrendingUp, Users, Headphones, Zap } from 'lucide-react';
 import { aboutContent } from '../data/content';
 
 interface HeroProps {
