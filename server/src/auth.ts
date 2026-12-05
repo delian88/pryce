@@ -305,6 +305,58 @@ export class CompanyStore {
     if (!fs.existsSync(this.filePath)) {
       fs.writeFileSync(this.filePath, JSON.stringify([], null, 2), 'utf-8');
     }
+    this.ensureDemoAccounts();
+  }
+
+  private ensureDemoAccounts(): void {
+    const list = this.readAll();
+    let changed = false;
+    const now = Date.now();
+
+    if (!list.some((c) => c.email === 'demo@pryceintercontinental.com')) {
+      list.push({
+        id: 'comp_demo_trial',
+        companyName: 'Horizon Commerce Ltd (Demo)',
+        contactName: 'Tunde Adeyemi',
+        email: 'demo@pryceintercontinental.com',
+        phone: '+234 800 582 7923',
+        industry: 'FMCG & Retail Distribution',
+        passwordHash: hashPassword('PryceDemo123!'),
+        createdAt: new Date(now).toISOString(),
+        trialEndsAt: new Date(now + TRIAL_DURATION_MS).toISOString(),
+        subscriptionStatus: 'trial',
+        subscriptionTier: null,
+        billingCycle: null,
+        subscribedAt: null,
+        workspace: createInitialWorkspace('Horizon Commerce Ltd')
+      });
+      changed = true;
+    }
+
+    if (!list.some((c) => c.email === 'expired@pryceintercontinental.com')) {
+      const tenDaysAgo = now - 10 * 24 * 60 * 60 * 1000;
+      list.push({
+        id: 'comp_demo_expired',
+        companyName: 'Crestline Retail Ltd (Expired Trial)',
+        contactName: 'Ngozi Okafor',
+        email: 'expired@pryceintercontinental.com',
+        phone: '+234 800 582 7924',
+        industry: 'FMCG & Retail Distribution',
+        passwordHash: hashPassword('PryceDemo123!'),
+        createdAt: new Date(tenDaysAgo).toISOString(),
+        trialEndsAt: new Date(tenDaysAgo + TRIAL_DURATION_MS).toISOString(),
+        subscriptionStatus: 'trial',
+        subscriptionTier: null,
+        billingCycle: null,
+        subscribedAt: null,
+        workspace: createInitialWorkspace('Crestline Retail Ltd')
+      });
+      changed = true;
+    }
+
+    if (changed) {
+      this.writeAll(list);
+    }
   }
 
   private readAll(): CompanyRecord[] {

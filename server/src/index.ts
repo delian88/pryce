@@ -289,10 +289,17 @@ app.post('/api/auth/login', (req: Request, res: Response): void => {
   }
 
   const company = companyStore.findByEmail(parsed.data.email);
-  if (!company || !verifyPassword(parsed.data.password, company.passwordHash)) {
+  if (!company) {
     res.status(401).json({
       success: false,
-      message: 'Invalid email or password.'
+      message: 'No company account found for this email. Please register first or use a demo account.'
+    });
+    return;
+  }
+  if (!verifyPassword(parsed.data.password, company.passwordHash)) {
+    res.status(401).json({
+      success: false,
+      message: 'Incorrect password. Please try again.'
     });
     return;
   }

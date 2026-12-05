@@ -104,8 +104,53 @@ export const LoginPage: React.FC = () => {
             </button>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-slate-100 text-center space-y-3">
-            <p className="text-xs sm:text-sm text-slate-600">
+          <div className="mt-6 pt-6 border-t border-slate-100 space-y-4">
+            {/* Quick Demo Accounts */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-pryce-navy">
+                Instant Demo Access (Click to Sign In)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setEmail('demo@pryceintercontinental.com');
+                    setPassword('PryceDemo123!');
+                    setError('');
+                    setSubmitting(true);
+                    const res = await login('demo@pryceintercontinental.com', 'PryceDemo123!');
+                    setSubmitting(false);
+                    if (res.ok) navigate('/dashboard');
+                    else setError(res.message || 'Demo login failed.');
+                  }}
+                  className="text-left p-2.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-pryce-blue/40 transition-colors"
+                >
+                  <div className="text-xs font-bold text-pryce-navy">7-Day Trial Demo</div>
+                  <div className="text-[10px] text-emerald-600 font-semibold">All 6 modules unlocked</div>
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setEmail('expired@pryceintercontinental.com');
+                    setPassword('PryceDemo123!');
+                    setError('');
+                    setSubmitting(true);
+                    const res = await login('expired@pryceintercontinental.com', 'PryceDemo123!');
+                    setSubmitting(false);
+                    if (res.ok) navigate('/dashboard');
+                    else setError(res.message || 'Demo login failed.');
+                  }}
+                  className="text-left p-2.5 rounded-xl bg-white hover:bg-amber-50 border border-slate-200 hover:border-amber-300 transition-colors"
+                >
+                  <div className="text-xs font-bold text-pryce-navy">After-7-Days Demo</div>
+                  <div className="text-[10px] text-amber-700 font-semibold">2 modules only (4 locked)</div>
+                </button>
+              </div>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-600 text-center">
               New to Pryce?{' '}
               <Link to="/register" className="text-pryce-blue font-bold hover:underline">
                 Register for a 7-day free trial
