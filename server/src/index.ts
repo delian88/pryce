@@ -1,9 +1,20 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  ALL_MODULES,
+  CompanyRecord,
+  CompanyStore,
+  ModuleId,
+  computeAccessState,
+  createAuthToken,
+  sanitizeCompany,
+  verifyAuthToken,
+  verifyPassword
+} from './auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,6 +39,32 @@ if (!fs.existsSync(DATA_DIR)) {
 const SUBMISSIONS_FILE = path.join(DATA_DIR, 'submissions.json');
 if (!fs.existsSync(SUBMISSIONS_FILE)) {
   fs.writeFileSync(SUBMISSIONS_FILE, JSON.stringify([], null, 2), 'utf-8');
+}
+const companyStore = new CompanyStore(DATA_DIR);
+
+interface AuthenticatedRequest extends Request {
+  company?: CompanyRecord;
+}
+
+function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) {
+    res.status(401).json({ success: false, message: 'Authentication required. Please log in.' });
+    return;
+  }
+  const verified = verifyAuthToken(token);
+  if (!verified) {
+    res.status(401).json({ success: false, message: 'Session expired or invalid. Please log in again.' });
+    return;
+  }
+  const company = companyStore.findById(verified.sub);
+  if (!company) {
+    res.status(401).json({ success: false, message: 'Company account not found.' });
+    return;
+  }
+  req.company = company;
+  next();
 }
 
 function saveSubmission(type: string, data: any) {
@@ -87,6 +124,25 @@ const subscribeSchema = z.object({
 
 const newsletterSchema = z.object({
   email: z.string().email('Invalid email address')
+});
+
+const registerSchema = z.object({
+  companyName: z.string().min(2, 'Company name must be at least 2 characters'),
+  contactName: z.string().min(2, 'Contact full name is required'),
+  email: z.string().email('Valid work email is required'),
+  phone: z.string().optional(),
+  industry: z.string().optional(),
+  password: z.string().min(8, 'Password must be at least 8 characters')
+});
+
+const loginSchema = z.object({
+  email: z.string().email('Valid email is required'),
+  password: z.string().min(1, 'Password is required')
+});
+
+const activateSubscriptionSchema = z.object({
+  tier: z.enum(['growth', 'scale', 'enterprise']),
+  billingCycle: z.enum(['monthly', 'annual']).default('monthly')
 });
 
 // Routes
@@ -177,6 +233,209 @@ app.post('/api/newsletter', (req: Request, res: Response): void => {
     success: true,
     message: 'Successfully subscribed to Pryce Strategic Insights.',
     submissionId: saved?.id
+  });
+});
+
+// Auth & Company Dashboard Routes (7-day full trial -> 2 modules until subscribed)
+app.post('/api/auth/register', (req: Request, res: Response): void => {
+  const parsed = registerSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || 'Invalid registration details',
+      errors: parsed.error.flatten()
+    });
+    return;
+  }
+
+  const existing = companyStore.findByEmail(parsed.data.email);
+  if (existing) {
+    res.status(409).json({
+      success: false,
+      message: 'A company account with this email already exists. Please log in.'
+    });
+    return;
+  }
+
+  const company = companyStore.create(parsed.data);
+  const token = createAuthToken(company.id, company.email);
+  const access = computeAccessState(company);
+
+  saveSubmission('company_registration', {
+    companyId: company.id,
+    companyName: company.companyName,
+    contactName: company.contactName,
+    email: company.email,
+    industry: company.industry
+  });
+
+  res.status(201).json({
+    success: true,
+    message: 'Company registered! Your 7-day full-access trial for all 6 modules is now active.',
+    token,
+    company: sanitizeCompany(company),
+    access
+  });
+});
+
+app.post('/api/auth/login', (req: Request, res: Response): void => {
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || 'Invalid login credentials'
+    });
+    return;
+  }
+
+  const company = companyStore.findByEmail(parsed.data.email);
+  if (!company || !verifyPassword(parsed.data.password, company.passwordHash)) {
+    res.status(401).json({
+      success: false,
+      message: 'Invalid email or password.'
+    });
+    return;
+  }
+
+  const token = createAuthToken(company.id, company.email);
+  const access = computeAccessState(company);
+
+  res.json({
+    success: true,
+    token,
+    company: sanitizeCompany(company),
+    access
+  });
+});
+
+app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response): void => {
+  const company = req.company!;
+  const access = computeAccessState(company);
+  res.json({
+    success: true,
+    company: sanitizeCompany(company),
+    access
+  });
+});
+
+app.post('/api/dashboard/subscribe', requireAuth, (req: AuthenticatedRequest, res: Response): void => {
+  const parsed = activateSubscriptionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      message: 'Please select a valid subscription tier and billing cycle.'
+    });
+    return;
+  }
+
+  const updated = companyStore.update(req.company!.id, (c) => ({
+    ...c,
+    subscriptionStatus: 'active',
+    subscriptionTier: parsed.data.tier,
+    billingCycle: parsed.data.billingCycle,
+    subscribedAt: new Date().toISOString()
+  }));
+
+  if (!updated) {
+    res.status(404).json({ success: false, message: 'Company not found.' });
+    return;
+  }
+
+  saveSubmission('subscription_activated', {
+    companyId: updated.id,
+    companyName: updated.companyName,
+    email: updated.email,
+    tier: parsed.data.tier,
+    billingCycle: parsed.data.billingCycle
+  });
+
+  res.json({
+    success: true,
+    message: `Subscription activated on Pryce ${parsed.data.tier.toUpperCase()} (${parsed.data.billingCycle}). All 6 modules are now unlocked.`,
+    company: sanitizeCompany(updated),
+    access: computeAccessState(updated)
+  });
+});
+
+app.post('/api/dashboard/workspace/:moduleId', requireAuth, (req: AuthenticatedRequest, res: Response): void => {
+  const moduleId = req.params.moduleId as ModuleId;
+  if (!ALL_MODULES.includes(moduleId)) {
+    res.status(400).json({ success: false, message: 'Unknown module.' });
+    return;
+  }
+
+  const access = computeAccessState(req.company!);
+  if (!access.unlockedModules.includes(moduleId)) {
+    res.status(403).json({
+      success: false,
+      code: 'MODULE_LOCKED',
+      message: 'Your 7-day trial has ended. Subscribe to unlock this module.',
+      access
+    });
+    return;
+  }
+
+  const body = req.body || {};
+  const updated = companyStore.update(req.company!.id, (c) => {
+    const next = { ...c, workspace: { ...c.workspace } };
+    if (moduleId === 'recruitment-kym' && body.name) {
+      const idx = next.workspace.marketers.length + 1;
+      const code = c.companyName.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4) || 'PRYC';
+      next.workspace.marketers = [
+        {
+          id: `mkt_${Date.now()}`,
+          name: String(body.name).trim(),
+          role: String(body.role || 'Field Marketer').trim(),
+          territory: String(body.territory || 'Regional').trim(),
+          kymStatus: 'Pending',
+          qrId: `PRYCE-${code}-${String(idx).padStart(3, '0')}`
+        },
+        ...next.workspace.marketers
+      ];
+    } else if (moduleId === 'crm-erp' && body.clientName) {
+      next.workspace.leads = [
+        {
+          id: `lead_${Date.now()}`,
+          clientName: String(body.clientName).trim(),
+          channel: body.channel || 'Field Marketer',
+          stage: body.stage || 'New',
+          value: Number(body.value) || 0,
+          assignedTo: String(body.assignedTo || next.workspace.marketers[0]?.name || 'Unassigned')
+        },
+        ...next.workspace.leads
+      ];
+    } else if (moduleId === 'marketing-tools' && body.name) {
+      next.workspace.campaigns = [
+        {
+          id: `cmp_${Date.now()}`,
+          name: String(body.name).trim(),
+          tool: body.tool || 'AI Digital Engine',
+          status: 'Active',
+          reach: String(body.reach || 'Targeted audience')
+        },
+        ...next.workspace.campaigns
+      ];
+    } else if (moduleId === 'inventory-movement' && body.product) {
+      const stock = Number(body.warehouseStock) || 0;
+      next.workspace.inventory = [
+        {
+          id: `inv_${Date.now()}`,
+          sku: String(body.sku || `SKU-${Date.now().toString().slice(-4)}`).trim(),
+          product: String(body.product).trim(),
+          warehouseStock: stock,
+          allocatedToMarketers: Number(body.allocatedToMarketers) || 0,
+          status: stock < 50 ? 'Low Stock' : 'Healthy'
+        },
+        ...next.workspace.inventory
+      ];
+    }
+    return next;
+  });
+
+  res.status(201).json({
+    success: true,
+    company: updated ? sanitizeCompany(updated) : null,
+    access: updated ? computeAccessState(updated) : access
   });
 });
 

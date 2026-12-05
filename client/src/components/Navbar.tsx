@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, ChevronDown, Phone, ArrowRight } from 'lucide-react';
+import { Menu, X, ChevronDown, Phone, ArrowRight, LayoutDashboard } from 'lucide-react';
 import { coreSolutions } from '../data/content';
+import { useAuth } from '../context/AuthContext';
 
 interface NavbarProps {
   onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
@@ -12,6 +13,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [solutionsDropdown, setSolutionsDropdown] = useState(false);
   const location = useLocation();
+  const { company } = useAuth();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -186,25 +188,43 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
               </Link>
             </nav>
 
-            {/* Desktop Action Button */}
-            <div className="hidden lg:flex items-center shrink-0">
-              <button
-                onClick={() => onOpenEvaluation()}
-                className="inline-flex items-center space-x-2 text-xs xl:text-sm font-bold bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white px-4 xl:px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5 whitespace-nowrap shrink-0"
-              >
-                <span>Start Your Subscription</span>
-                <ArrowRight className="w-3.5 h-3.5 text-pryce-cyan" />
-              </button>
+            {/* Desktop Action Buttons */}
+            <div className="hidden lg:flex items-center space-x-2.5 shrink-0">
+              {company ? (
+                <Link
+                  to="/dashboard"
+                  className="inline-flex items-center space-x-2 text-xs xl:text-sm font-bold bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white px-4 xl:px-5 py-2.5 rounded-xl shadow-md transition-all whitespace-nowrap shrink-0"
+                >
+                  <LayoutDashboard className="w-4 h-4 text-pryce-cyan" />
+                  <span>Dashboard</span>
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="text-xs xl:text-sm font-bold text-slate-700 hover:text-pryce-blue px-3 py-2 rounded-xl transition-colors whitespace-nowrap"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    to="/register"
+                    className="inline-flex items-center space-x-1.5 text-xs xl:text-sm font-bold bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white px-4 xl:px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5 whitespace-nowrap shrink-0"
+                  >
+                    <span>Start 7-Day Trial</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-pryce-cyan" />
+                  </Link>
+                </>
+              )}
             </div>
 
             {/* Mobile hamburger button */}
             <div className="lg:hidden flex items-center space-x-1.5 sm:space-x-3 shrink-0">
-              <button
-                onClick={() => onOpenEvaluation()}
+              <Link
+                to={company ? '/dashboard' : '/register'}
                 className="text-[11px] sm:text-xs font-bold bg-pryce-navy text-white px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg"
               >
-                Subscribe
-              </button>
+                {company ? 'Dashboard' : 'Free Trial'}
+              </Link>
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="p-1.5 sm:p-2 text-slate-700 hover:text-pryce-navy focus:outline-none"
@@ -271,17 +291,35 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
               </Link>
             </div>
 
-            <div className="pt-2">
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenEvaluation();
-                }}
-                className="w-full flex items-center justify-center space-x-2 text-sm font-bold bg-pryce-navy text-white px-5 py-3 rounded-xl shadow-md"
-              >
-                <span>Start Your Subscription</span>
-                <ArrowRight className="w-4 h-4 text-pryce-cyan" />
-              </button>
+            <div className="pt-2 space-y-2">
+              {company ? (
+                <Link
+                  to="/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full flex items-center justify-center space-x-2 text-sm font-bold bg-pryce-navy text-white px-5 py-3 rounded-xl shadow-md"
+                >
+                  <LayoutDashboard className="w-4 h-4 text-pryce-cyan" />
+                  <span>Open Company Dashboard</span>
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    to="/register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full flex items-center justify-center space-x-2 text-sm font-bold bg-pryce-navy text-white px-5 py-3 rounded-xl shadow-md"
+                  >
+                    <span>Start 7-Day Free Trial</span>
+                    <ArrowRight className="w-4 h-4 text-pryce-cyan" />
+                  </Link>
+                  <Link
+                    to="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full flex items-center justify-center text-sm font-bold bg-slate-100 text-pryce-navy px-5 py-2.5 rounded-xl"
+                  >
+                    Company Login
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         )}

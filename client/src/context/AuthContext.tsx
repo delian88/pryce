@@ -1,0 +1,282 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+
+export type ModuleId =
+  | 'recruitment-kym'
+  | 'brand-training'
+  | 'marketing-tools'
+  | 'crm-erp'
+  | 'inventory-movement'
+  | 'shotora-ai';
+
+export interface WorkspaceMarketer {
+  id: string;
+  name: string;
+  role: string;
+  territory: string;
+  kymStatus: 'Verified' | 'Pending';
+  qrId: string;
+}
+
+export interface WorkspaceLead {
+  id: string;
+  clientName: string;
+  channel: 'ShotoraAI WhatsApp' | 'ShotoraAI Phone' | 'Web Chat' | 'Field Marketer' | 'Email Campaign';
+  stage: 'New' | 'Qualified' | 'Proposal' | 'Closed Won';
+  value: number;
+  assignedTo: string;
+}
+
+export interface WorkspaceCampaign {
+  id: string;
+  name: string;
+  tool: 'Email Engine' | 'E-Brochure' | 'AI Digital Engine' | 'AI Social Media' | 'E-Flyer';
+  status: 'Active' | 'Scheduled' | 'Draft';
+  reach: string;
+}
+
+export interface WorkspaceInventoryItem {
+  id: string;
+  sku: string;
+  product: string;
+  warehouseStock: number;
+  allocatedToMarketers: number;
+  status: 'Healthy' | 'Low Stock';
+}
+
+export interface CompanyProfile {
+  id: string;
+  companyName: string;
+  contactName: string;
+  email: string;
+  phone?: string;
+  industry?: string;
+  createdAt: string;
+  trialEndsAt: string;
+  subscriptionStatus: 'trial' | 'active';
+  subscriptionTier: 'growth' | 'scale' | 'enterprise' | null;
+  billingCycle: 'monthly' | 'annual' | null;
+  subscribedAt: string | null;
+  workspace: {
+    marketers: WorkspaceMarketer[];
+    leads: WorkspaceLead[];
+    campaigns: WorkspaceCampaign[];
+    inventory: WorkspaceInventoryItem[];
+    shotoraChannels: {
+      phoneNumber: string;
+      whatsappLine: string;
+      webChatStatus: 'Active' | 'Pending Setup';
+      avgResponseSec: number;
+    };
+  };
+}
+
+export interface AccessState {
+  effectiveStatus: 'trial' | 'limited' | 'active';
+  isTrialActive: boolean;
+  isSubscribed: boolean;
+  trialEndsAt: string;
+  trialDaysRemaining: number;
+  trialHoursRemaining: number;
+  unlockedModules: ModuleId[];
+  lockedModules: ModuleId[];
+  allowedAfterTrialCount: number;
+}
+
+interface RegisterInput {
+  companyName: string;
+  contactName: string;
+  email: string;
+  phone?: string;
+  industry?: string;
+  password: string;
+}
+
+interface AuthContextValue {
+  company: CompanyProfile | null;
+  access: AccessState | null;
+  token: string | null;
+  loading: boolean;
+  register: (input: RegisterInput) => Promise<{ ok: boolean; message?: string }>;
+  login: (email: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  logout: () => void;
+  activateSubscription: (
+    tier: 'growth' | 'scale' | 'enterprise',
+    billingCycle: 'monthly' | 'annual'
+  ) => Promise<{ ok: boolean; message?: string }>;
+  mutateWorkspace: (
+    moduleId: ModuleId,
+    payload: Record<string, unknown>
+  ) => Promise<{ ok: boolean; message?: string }>;
+  refreshProfile: () => Promise<void>;
+}
+
+const TOKEN_KEY = 'pryce_auth_token';
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [company, setCompany] = useState<CompanyProfile | null>(null);
+  const [access, setAccess] = useState<AccessState | null>(null);
+  const [loading, setLoading] = useState<boolean>(!!localStorage.getItem(TOKEN_KEY));
+
+  const clearSession = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setCompany(null);
+    setAccess(null);
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    const activeToken = localStorage.getItem(TOKEN_KEY);
+    if (!activeToken) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${activeToken}` }
+      });
+      if (!res.ok) {
+        clearSession();
+        return;
+      }
+      const data = await res.json();
+      if (data.success && data.company) {
+        setCompany(data.company);
+        setAccess(data.access);
+      } else {
+        clearSession();
+      }
+    } catch {
+      // Keep token if offline momentarily
+    } finally {
+      setLoading(false);
+    }
+  }, [clearSession]);
+
+  useEffect(() => {
+    refreshProfile();
+  }, [refreshProfile]);
+
+  const register = async (input: RegisterInput) => {
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { ok: false, message: data.message || 'Registration failed.' };
+      }
+      localStorage.setItem(TOKEN_KEY, data.token);
+      setToken(data.token);
+      setCompany(data.company);
+      setAccess(data.access);
+      return { ok: true, message: data.message };
+    } catch {
+      return { ok: false, message: 'Unable to reach registration server. Please try again.' };
+    }
+  };
+
+  const login = async (email: string, password: string) => {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { ok: false, message: data.message || 'Invalid credentials.' };
+      }
+      localStorage.setItem(TOKEN_KEY, data.token);
+      setToken(data.token);
+      setCompany(data.company);
+      setAccess(data.access);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Unable to reach login server. Please try again.' };
+    }
+  };
+
+  const activateSubscription = async (
+    tier: 'growth' | 'scale' | 'enterprise',
+    billingCycle: 'monthly' | 'annual'
+  ) => {
+    const activeToken = localStorage.getItem(TOKEN_KEY);
+    if (!activeToken) return { ok: false, message: 'Please log in first.' };
+    try {
+      const res = await fetch('/api/dashboard/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${activeToken}`
+        },
+        body: JSON.stringify({ tier, billingCycle })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { ok: false, message: data.message || 'Could not activate subscription.' };
+      }
+      setCompany(data.company);
+      setAccess(data.access);
+      return { ok: true, message: data.message };
+    } catch {
+      return { ok: false, message: 'Network error activating subscription.' };
+    }
+  };
+
+  const mutateWorkspace = async (moduleId: ModuleId, payload: Record<string, unknown>) => {
+    const activeToken = localStorage.getItem(TOKEN_KEY);
+    if (!activeToken) return { ok: false, message: 'Please log in first.' };
+    try {
+      const res = await fetch(`/api/dashboard/workspace/${moduleId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${activeToken}`
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        if (data.access) setAccess(data.access);
+        return { ok: false, message: data.message || 'Action blocked.' };
+      }
+      if (data.company) setCompany(data.company);
+      if (data.access) setAccess(data.access);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Network error updating workspace.' };
+    }
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        company,
+        access,
+        token,
+        loading,
+        register,
+        login,
+        logout: clearSession,
+        activateSubscription,
+        mutateWorkspace,
+        refreshProfile
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used inside AuthProvider');
+  }
+  return ctx;
+}
