@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldAlert } from 'lucide-react';
 import { AnimatedLogo } from '../components/AnimatedLogo';
+import { useToast } from '../context/ToastContext';
 
 export const ADMIN_TOKEN_KEY = 'pryce_admin_token';
 
 export const AdminLoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -32,14 +34,18 @@ export const AdminLoginPage: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setError(data.message || 'Invalid admin credentials.');
+        const msg = data.message || 'Invalid admin credentials.';
+        setError(msg);
+        toast.error(msg);
         setLoading(false);
         return;
       }
       localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+      toast.success('Signed in to Super Admin Control Center.');
       navigate('/admin', { replace: true });
     } catch {
       setError('Unable to reach Pryce Admin API.');
+      toast.error('Unable to reach Pryce Admin API.');
       setLoading(false);
     }
   };

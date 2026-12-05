@@ -25,7 +25,6 @@ export const POST_TRIAL_MODULES: ModuleId[] = ['recruitment-kym', 'crm-erp'];
 
 export const TRIAL_DURATION_DAYS = 7;
 const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
-const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const AUTH_SECRET = process.env.AUTH_SECRET || 'pryce-maas-platform-jwt-secret-key-2026';
 
 export interface WorkspaceMarketer {
@@ -137,7 +136,8 @@ export function createAuthToken(companyId: string, email: string): string {
   const payload = {
     sub: companyId,
     email,
-    exp: Date.now() + TOKEN_TTL_MS
+    iat: Date.now(),
+    persistent: true
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
   const signature = crypto
@@ -162,9 +162,10 @@ export function verifyAuthToken(token: string): { sub: string; email: string } |
       return null;
     }
     const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf-8'));
-    if (!payload.sub || !payload.exp || Date.now() > payload.exp) {
+    if (!payload.sub) {
       return null;
     }
+    // Session stays active until the user explicitly logs out
     return { sub: payload.sub, email: payload.email };
   } catch {
     return null;

@@ -15,9 +15,11 @@ import {
   EyeOff
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
 export const RegisterPage: React.FC = () => {
   const { register, company } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
@@ -66,9 +68,12 @@ export const RegisterPage: React.FC = () => {
     setSubmitting(false);
 
     if (result.ok) {
+      toast.success('Company registered! Your 7-day full-access trial is active.');
       navigate('/dashboard');
     } else {
-      setError(result.message || 'Registration failed.');
+      const msg = result.message || 'Registration failed.';
+      setError(msg);
+      toast.error(msg);
     }
   };
 

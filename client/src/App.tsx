@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { SiteConfigProvider } from './context/SiteConfigContext';
+import { ToastProvider } from './context/ToastContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { EvaluationModal } from './components/EvaluationModal';
@@ -84,14 +85,16 @@ function AppShell() {
 
 export function App() {
   return (
-    <SiteConfigProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <ScrollToTop />
-          <AppShell />
-        </BrowserRouter>
-      </AuthProvider>
-    </SiteConfigProvider>
+    <ToastProvider>
+      <SiteConfigProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <ScrollToTop />
+            <AppShell />
+          </BrowserRouter>
+        </AuthProvider>
+      </SiteConfigProvider>
+    </ToastProvider>
   );
 }
 

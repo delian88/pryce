@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
 export const LoginPage: React.FC = () => {
   const { login, company } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -28,9 +30,12 @@ export const LoginPage: React.FC = () => {
     setSubmitting(false);
 
     if (result.ok) {
+      toast.success('Welcome back! Signed in to your workspace.');
       navigate('/dashboard');
     } else {
-      setError(result.message || 'Invalid email or password.');
+      const msg = result.message || 'Invalid email or password.';
+      setError(msg);
+      toast.error(msg);
     }
   };
 

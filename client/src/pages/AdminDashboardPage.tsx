@@ -26,7 +26,14 @@ import {
 } from 'lucide-react';
 import { AnimatedLogo } from '../components/AnimatedLogo';
 import { ADMIN_TOKEN_KEY } from './AdminLoginPage';
-import { useSiteConfig, LiveSiteSettings, LivePackage } from '../context/SiteConfigContext';
+import {
+  useSiteConfig,
+  LiveSiteSettings,
+  LivePackage,
+  CURRENCY_PRESETS,
+  getSymbolForCurrency
+} from '../context/SiteConfigContext';
+import { useToast } from '../context/ToastContext';
 
 type AdminTab =
   | 'overview'
@@ -100,14 +107,14 @@ const ADMIN_NAV: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
 
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { refreshSiteConfig } = useSiteConfig();
+  const { settings: liveSettings, formatCurrency, refreshSiteConfig } = useSiteConfig();
+  const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
 
   const [databaseMode, setDatabaseMode] = useState<'postgresql' | 'json'>('json');
   const [metrics, setMetrics] = useState({
@@ -138,7 +145,7 @@ export const AdminDashboardPage: React.FC = () => {
     tagline: '',
     monthlyPrice: '0',
     annualPrice: '0',
-    currency: 'USD',
+    currency: 'NGN',
     featuresText: '',
     isActive: true,
     sortOrder: '1'
@@ -151,7 +158,7 @@ export const AdminDashboardPage: React.FC = () => {
     tier: 'scale',
     billingCycle: 'monthly' as 'monthly' | 'annual',
     amount: '',
-    currency: 'USD',
+    currency: 'NGN',
     status: 'Paid' as 'Paid' | 'Pending' | 'Failed' | 'Refunded',
     method: 'Bank Transfer',
     reference: ''
@@ -159,9 +166,21 @@ export const AdminDashboardPage: React.FC = () => {
 
   const [auditFilter, setAuditFilter] = useState<string>('ALL');
 
-  const showNotice = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 4000);
+  const showNotice = (msg: string, variant: 'success' | 'error' | 'info' = 'success') => {
+    toast.notify(msg, variant);
+  };
+
+  const handleAdminLogout = () => {
+    const token = localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (token) {
+      fetch('/api/admin/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      }).catch(() => {});
+    }
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
+    toast.info('Admin session signed out.');
+    navigate('/admin/login');
   };
 
   const authHeaders = useCallback(() => {
@@ -268,7 +287,7 @@ export const AdminDashboardPage: React.FC = () => {
         tagline: '',
         monthlyPrice: '0',
         annualPrice: '0',
-        currency: 'USD',
+        currency: liveSettings.defaultCurrency || 'NGN',
         featuresText: '',
         isActive: true,
         sortOrder: String(packages.length + 1)
@@ -342,7 +361,7 @@ export const AdminDashboardPage: React.FC = () => {
         tier: 'scale',
         billingCycle: 'monthly',
         amount: '',
-        currency: 'USD',
+        currency: liveSettings.defaultCurrency || 'NGN',
         status: 'Paid',
         method: 'Bank Transfer',
         reference: ''
@@ -511,10 +530,7 @@ export const AdminDashboardPage: React.FC = () => {
           </Link>
           <button
             type="button"
-            onClick={() => {
-              localStorage.removeItem(ADMIN_TOKEN_KEY);
-              navigate('/admin/login');
-            }}
+            onClick={handleAdminLogout}
             className="inline-flex items-center space-x-1 text-[11px] font-bold text-white hover:text-cyan-200"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -567,6 +583,15 @@ export const AdminDashboardPage: React.FC = () => {
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-pryce-navy to-[#2563eb] text-white font-bold text-xs flex items-center justify-center shadow-md">
             SA
           </div>
+          <button
+            type="button"
+            onClick={handleAdminLogout}
+            className="inline-flex items-center space-x-1.5 text-xs font-bold bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 px-3 py-2 rounded-full transition-colors"
+            title="Sign out of Admin Portal"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Logout</span>
+          </button>
         </div>
       </header>
 
@@ -602,21 +627,12 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Main Admin Canvas */}
         <main className="flex-1 min-w-0 px-4 sm:px-8 lg:px-10 py-6 sm:py-8 space-y-6">
-          {toast && (
-            <div className="p-3.5 rounded-2xl bg-pryce-navy text-white text-xs sm:text-sm font-semibold flex items-center justify-between shadow-md">
-              <span>{toast}</span>
-              <button onClick={() => setToast(null)} className="ml-4 text-white/80 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
           {/* Top KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { label: 'Total Companies', value: String(metrics.totalCompanies), sub: `${metrics.activeTrials} in 7-day trial`, icon: <Users className="w-4 h-4 text-[#2563eb]" />, bg: 'bg-blue-50' },
               { label: 'Active Subscriptions', value: String(metrics.activeSubscriptions), sub: `${metrics.limitedAccounts} limited (2 mods)`, icon: <CheckCircle2 className="w-4 h-4 text-emerald-600" />, bg: 'bg-emerald-50' },
-              { label: 'Total Revenue Paid', value: `$${metrics.totalRevenue.toLocaleString()}`, sub: `$${metrics.pendingRevenue.toLocaleString()} pending`, icon: <DollarSign className="w-4 h-4 text-indigo-600" />, bg: 'bg-indigo-50' },
+              { label: 'Total Revenue Paid', value: formatCurrency(metrics.totalRevenue), sub: `${formatCurrency(metrics.pendingRevenue)} pending`, icon: <DollarSign className="w-4 h-4 text-indigo-600" />, bg: 'bg-indigo-50' },
               { label: 'Platform Inquiries', value: String(metrics.totalSubmissions), sub: `${packages.length} active packages`, icon: <Activity className="w-4 h-4 text-amber-600" />, bg: 'bg-amber-50' }
             ].map((k) => (
               <div key={k.label} className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-xs flex items-start justify-between">
@@ -968,6 +984,62 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Platform Default Currency Control */}
+              <div className="p-5 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-3">
+                <div className="text-xs font-bold text-pryce-navy uppercase tracking-wider">
+                  Platform Default Currency (Default: Nigerian Naira ₦)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Quick Preset</label>
+                    <select
+                      value={
+                        CURRENCY_PRESETS.some((c) => c.code === siteForm.defaultCurrency)
+                          ? siteForm.defaultCurrency
+                          : 'CUSTOM'
+                      }
+                      onChange={(e) => {
+                        const code = e.target.value;
+                        if (code === 'CUSTOM') return;
+                        setSiteForm({
+                          ...siteForm,
+                          defaultCurrency: code,
+                          currencySymbol: getSymbolForCurrency(code)
+                        });
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    >
+                      {CURRENCY_PRESETS.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name}
+                        </option>
+                      ))}
+                      <option value="CUSTOM">Custom Currency...</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Currency Code</label>
+                    <input
+                      value={siteForm.defaultCurrency || 'NGN'}
+                      onChange={(e) =>
+                        setSiteForm({ ...siteForm, defaultCurrency: e.target.value.toUpperCase() })
+                      }
+                      placeholder="NGN, USD, GBP..."
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Currency Symbol</label>
+                    <input
+                      value={siteForm.currencySymbol || '₦'}
+                      onChange={(e) => setSiteForm({ ...siteForm, currencySymbol: e.target.value })}
+                      placeholder="₦, $, £, €..."
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Company Legal Name</label>
@@ -1184,16 +1256,12 @@ export const AdminDashboardPage: React.FC = () => {
                   onChange={(e) => setPkgForm({ ...pkgForm, annualPrice: e.target.value })}
                   className="px-3 py-2 border border-slate-200 rounded-xl"
                 />
-                <select
+                <input
                   value={pkgForm.currency}
-                  onChange={(e) => setPkgForm({ ...pkgForm, currency: e.target.value })}
-                  className="px-3 py-2 border border-slate-200 rounded-xl bg-white"
-                >
-                  <option value="USD">USD</option>
-                  <option value="NGN">NGN</option>
-                  <option value="GBP">GBP</option>
-                  <option value="EUR">EUR</option>
-                </select>
+                  onChange={(e) => setPkgForm({ ...pkgForm, currency: e.target.value.toUpperCase() })}
+                  placeholder="NGN, USD..."
+                  className="px-3 py-2 border border-slate-200 rounded-xl bg-white uppercase font-mono"
+                />
               </div>
               <input
                 placeholder="Tagline"
@@ -1292,14 +1360,12 @@ export const AdminDashboardPage: React.FC = () => {
                   onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
                   className="px-3 py-2 border border-slate-200 rounded-xl"
                 />
-                <select
+                <input
                   value={payForm.currency}
-                  onChange={(e) => setPayForm({ ...payForm, currency: e.target.value })}
-                  className="px-3 py-2 border border-slate-200 rounded-xl bg-white"
-                >
-                  <option value="USD">USD</option>
-                  <option value="NGN">NGN</option>
-                </select>
+                  onChange={(e) => setPayForm({ ...payForm, currency: e.target.value.toUpperCase() })}
+                  placeholder="NGN, USD..."
+                  className="px-3 py-2 border border-slate-200 rounded-xl bg-white uppercase font-mono"
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <input

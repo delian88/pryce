@@ -15,12 +15,14 @@ import {
   modularAddOns,
   pricingFaqs
 } from '../data/content';
+import { useSiteConfig } from '../context/SiteConfigContext';
 
 interface PricingPageProps {
   onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
 }
 
 export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEvaluation }) => {
+  const { packages: livePackages, formatCurrency } = useSiteConfig();
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -149,29 +151,43 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEvaluation }) =>
                     {tier.tagline}
                   </p>
 
-                  {/* Pricing Component Box */}
-                  <div
-                    className={`p-4 rounded-2xl mb-6 ${
-                      tier.popular
-                        ? 'bg-white/10 border border-white/15'
-                        : 'bg-white border border-slate-200/80'
-                    }`}
-                  >
-                    <div
-                      className={`text-base sm:text-lg font-black font-display ${
-                        tier.popular ? 'text-white' : 'text-pryce-navy'
-                      }`}
-                    >
-                      Custom Proposal Quote
-                    </div>
-                    <div
-                      className={`text-xs font-semibold mt-0.5 ${
-                        tier.popular ? 'text-cyan-200' : 'text-pryce-blue'
-                      }`}
-                    >
-                      {tier.monthlyLabel} ({billingCycle === 'annual' ? 'Annual · Up to 15% Off Base' : 'Monthly'})
-                    </div>
-                  </div>
+                  {/* Pricing Component Box (live from Admin packages & currency) */}
+                  {(() => {
+                    const livePkg = livePackages.find((p) => p.slug === tier.id);
+                    const price = livePkg
+                      ? billingCycle === 'annual'
+                        ? livePkg.annualPrice
+                        : livePkg.monthlyPrice
+                      : 0;
+                    return (
+                      <div
+                        className={`p-4 rounded-2xl mb-6 ${
+                          tier.popular
+                            ? 'bg-white/10 border border-white/15'
+                            : 'bg-white border border-slate-200/80'
+                        }`}
+                      >
+                        <div
+                          className={`text-base sm:text-xl font-black font-display ${
+                            tier.popular ? 'text-white' : 'text-pryce-navy'
+                          }`}
+                        >
+                          {price > 0
+                            ? `${formatCurrency(price, livePkg?.currency)} / ${
+                                billingCycle === 'annual' ? 'year' : 'month'
+                              }`
+                            : 'Custom Proposal Quote'}
+                        </div>
+                        <div
+                          className={`text-xs font-semibold mt-0.5 ${
+                            tier.popular ? 'text-cyan-200' : 'text-pryce-blue'
+                          }`}
+                        >
+                          {tier.monthlyLabel} ({billingCycle === 'annual' ? 'Annual · Up to 15% Off Base' : 'Monthly'})
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Highlights */}
                   <div className="space-y-4 mb-8">

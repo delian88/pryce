@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, CheckCircle2, Send, Building, Mail, User, Layers, Users } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { useToast } from '../context/ToastContext';
 
 interface EvaluationModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
   defaultTier = 'Pryce Scale (6–25 Marketers)',
   defaultBillingCycle = 'monthly'
 }) => {
+  const toast = useToast();
   const [formData, setFormData] = useState({
     fullName: '',
     workEmail: '',
@@ -58,6 +60,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
       if (res.ok && data.success) {
         setSubmitted(true);
         setSubmissionId(data.submissionId);
+        toast.success('Subscription proposal request received!');
         try {
           confetti({
             particleCount: 80,
@@ -66,10 +69,14 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
           });
         } catch {}
       } else {
-        setErrorMsg(data.errors?.formErrors?.[0] || data.message || 'Please check your inputs.');
+        const msg = data.errors?.formErrors?.[0] || data.message || 'Please check your inputs.';
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch {
-      setErrorMsg('Failed to connect to Pryce subscription desk. Please try again.');
+      const msg = 'Failed to connect to Pryce subscription desk. Please try again.';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

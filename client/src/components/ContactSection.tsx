@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Mail, Phone, MapPin, Send, CheckCircle2, Clock, Globe } from 'lucide-react';
 import { siteMetadata, coreSolutions } from '../data/content';
+import { useToast } from '../context/ToastContext';
 
 export const ContactSection: React.FC = () => {
+  const toast = useToast();
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -32,11 +34,16 @@ export const ContactSection: React.FC = () => {
       if (res.ok && data.success) {
         setSubmitted(true);
         setSubmissionId(data.submissionId);
+        toast.success('Message sent! Our commercial director will contact you within 24 hours.');
       } else {
-        setErrorMsg(data.message || 'Please check the information entered and try again.');
+        const msg = data.message || 'Please check the information entered and try again.';
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch {
-      setErrorMsg('Network error. Unable to send inquiry right now.');
+      const msg = 'Network error. Unable to send inquiry right now.';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

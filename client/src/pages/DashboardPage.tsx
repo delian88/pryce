@@ -31,6 +31,8 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { useAuth, ModuleId } from '../context/AuthContext';
+import { useSiteConfig } from '../context/SiteConfigContext';
+import { useToast } from '../context/ToastContext';
 import { AnimatedLogo } from '../components/AnimatedLogo';
 
 type NavView = 'overview' | ModuleId;
@@ -99,6 +101,8 @@ const SIDEBAR_ITEMS: SidebarModule[] = [
 
 export const DashboardPage: React.FC = () => {
   const { company, access, loading, logout, activateSubscription, mutateWorkspace } = useAuth();
+  const { settings, formatCurrency } = useSiteConfig();
+  const toast = useToast();
   const navigate = useNavigate();
 
   const [activeView, setActiveView] = useState<NavView>('overview');
@@ -110,7 +114,6 @@ export const DashboardPage: React.FC = () => {
   const [selectedTier, setSelectedTier] = useState<'growth' | 'scale' | 'enterprise'>('scale');
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
   const [submitting, setSubmitting] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
 
   const [createTarget, setCreateTarget] = useState<ModuleId>('recruitment-kym');
   const [marketerForm, setMarketerForm] = useState({ name: '', role: 'Field Marketer', territory: '' });
@@ -130,9 +133,8 @@ export const DashboardPage: React.FC = () => {
     }
   }, [loading, company, navigate]);
 
-  const showNotice = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 4000);
+  const showNotice = (msg: string, variant: 'success' | 'error' | 'info' = 'success') => {
+    toast.notify(msg, variant);
   };
 
   const isUnlocked = (id: NavView) => {
@@ -189,7 +191,7 @@ export const DashboardPage: React.FC = () => {
         moduleId: 'crm-erp',
         moduleLabel: 'CRM & Commissions',
         owner: l.assignedTo,
-        detail: `$${l.value.toLocaleString()} · ${l.channel}`,
+        detail: `${formatCurrency(l.value)} · ${l.channel}`,
         status: l.stage,
         color: 'bg-emerald-600'
       })
@@ -316,9 +318,9 @@ export const DashboardPage: React.FC = () => {
       setCampaignForm({ name: '', tool: 'AI Digital Engine', reach: '' });
       setStockForm({ sku: '', product: '', warehouseStock: '', allocatedToMarketers: '0' });
       setTrainingForm({ title: '', category: 'Product Curriculum', progressPct: '0', status: 'Scheduled' });
-      showNotice('Saved to your company database.');
+      showNotice('Saved to your company database.', 'success');
     } else {
-      showNotice(res.message || 'Unable to save record.');
+      showNotice(res.message || 'Unable to save record.', 'error');
     }
   };
 
@@ -328,9 +330,9 @@ export const DashboardPage: React.FC = () => {
     setSubmitting(false);
     if (res.ok) {
       setShowUpgradeModal(false);
-      showNotice(res.message || 'Subscription activated! All 6 modules are now unlocked.');
+      showNotice(res.message || 'Subscription activated! All 6 modules are now unlocked.', 'success');
     } else {
-      showNotice(res.message || 'Subscription activation failed.');
+      showNotice(res.message || 'Subscription activation failed.', 'error');
     }
   };
 
@@ -516,6 +518,7 @@ export const DashboardPage: React.FC = () => {
             type="button"
             onClick={() => {
               logout();
+              toast.info('You have been logged out.');
               navigate('/login');
             }}
             className="inline-flex items-center space-x-1 text-[11px] text-blue-100/90 hover:text-white transition-colors"
@@ -610,6 +613,19 @@ export const DashboardPage: React.FC = () => {
             >
               {initials}
             </motion.div>
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                toast.info('You have been logged out.');
+                navigate('/login');
+              }}
+              className="inline-flex items-center space-x-1.5 text-xs font-bold bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 px-3 py-2 rounded-full transition-colors"
+              title="Log out of your workspace"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
           </div>
         </div>
       </header>
@@ -672,23 +688,6 @@ export const DashboardPage: React.FC = () => {
               />
             </div>
           </div>
-
-          {/* Animated Toast Notification */}
-          <AnimatePresence>
-            {toast && (
-              <motion.div
-                initial={{ opacity: 0, y: -12, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -12, scale: 0.98 }}
-                className="p-3.5 rounded-2xl bg-gradient-to-r from-[#1d4ed8] to-[#2563eb] text-white text-xs sm:text-sm font-semibold flex items-center justify-between shadow-lg shadow-blue-600/20"
-              >
-                <span>{toast}</span>
-                <button onClick={() => setToast(null)} className="text-white/80 hover:text-white ml-4">
-                  <X className="w-4 h-4" />
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
 
           {/* Animated Trial / Post-Trial Status Banner */}
           <AnimatePresence>
@@ -792,7 +791,7 @@ export const DashboardPage: React.FC = () => {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {[
               { label: 'KYM Marketers', value: String(company.workspace.marketers.length), accent: 'text-[#2563eb]', bg: 'bg-blue-50', icon: <UserCheck className="w-4 h-4 text-[#2563eb]" /> },
-              { label: 'CRM Pipeline', value: `$${totalPipeline.toLocaleString()}`, accent: 'text-emerald-600', bg: 'bg-emerald-50', icon: <TrendingUp className="w-4 h-4 text-emerald-600" /> },
+              { label: 'CRM Pipeline', value: formatCurrency(totalPipeline), accent: 'text-emerald-600', bg: 'bg-emerald-50', icon: <TrendingUp className="w-4 h-4 text-emerald-600" /> },
               { label: 'Active Campaigns', value: String(company.workspace.campaigns.length), accent: 'text-indigo-600', bg: 'bg-indigo-50', icon: <Megaphone className="w-4 h-4 text-indigo-600" /> },
               { label: 'Warehouse Units', value: totalStock.toLocaleString(), accent: 'text-amber-600', bg: 'bg-amber-50', icon: <Package className="w-4 h-4 text-amber-600" /> }
             ].map((kpi, idx) => (
@@ -1104,7 +1103,7 @@ export const DashboardPage: React.FC = () => {
                                 <td className="py-3.5 px-4 font-bold text-slate-800">{l.clientName}</td>
                                 <td className="py-3.5 px-4 text-slate-600">{l.channel}</td>
                                 <td className="py-3.5 px-4 text-slate-500">{l.assignedTo}</td>
-                                <td className="py-3.5 px-4 font-bold text-slate-800">${l.value.toLocaleString()}</td>
+                                <td className="py-3.5 px-4 font-bold text-slate-800">{formatCurrency(l.value)}</td>
                                 <td className="py-3.5 px-4 text-right">
                                   <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1d4ed8]">
                                     {l.stage}
@@ -1382,7 +1381,7 @@ export const DashboardPage: React.FC = () => {
                     </select>
                     <input
                       type="number"
-                      placeholder="Deal Value (USD)"
+                      placeholder={`Deal Value (${settings.defaultCurrency})`}
                       value={leadForm.value}
                       onChange={(e) => setLeadForm({ ...leadForm, value: e.target.value })}
                       className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, ChevronDown, Phone, ArrowRight, LayoutDashboard } from 'lucide-react';
+import { Menu, X, ChevronDown, Phone, ArrowRight, LayoutDashboard, LogOut } from 'lucide-react';
 import { coreSolutions } from '../data/content';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { AnimatedLogo } from './AnimatedLogo';
 
 interface NavbarProps {
@@ -14,7 +15,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [solutionsDropdown, setSolutionsDropdown] = useState(false);
   const location = useLocation();
-  const { company } = useAuth();
+  const { company, logout } = useAuth();
+  const toast = useToast();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -176,15 +178,29 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
             </nav>
 
             {/* Desktop Action Buttons */}
-            <div className="hidden lg:flex items-center space-x-2.5 shrink-0">
+            <div className="hidden lg:flex items-center space-x-2 shrink-0">
               {company ? (
-                <Link
-                  to="/dashboard"
-                  className="inline-flex items-center space-x-2 text-xs xl:text-sm font-bold bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white px-4 xl:px-5 py-2.5 rounded-xl shadow-md transition-all whitespace-nowrap shrink-0"
-                >
-                  <LayoutDashboard className="w-4 h-4 text-pryce-cyan" />
-                  <span>Dashboard</span>
-                </Link>
+                <>
+                  <Link
+                    to="/dashboard"
+                    className="inline-flex items-center space-x-2 text-xs xl:text-sm font-bold bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white px-4 py-2.5 rounded-xl shadow-md transition-all whitespace-nowrap shrink-0"
+                  >
+                    <LayoutDashboard className="w-4 h-4 text-pryce-cyan" />
+                    <span>Dashboard</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      toast.info('You have been signed out.');
+                    }}
+                    className="inline-flex items-center space-x-1.5 text-xs xl:text-sm font-bold bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 px-3 py-2.5 rounded-xl transition-colors whitespace-nowrap"
+                    title="Log out"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Logout</span>
+                  </button>
+                </>
               ) : (
                 <>
                   <Link
@@ -280,14 +296,28 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
 
             <div className="pt-2 space-y-2">
               {company ? (
-                <Link
-                  to="/dashboard"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full flex items-center justify-center space-x-2 text-sm font-bold bg-pryce-navy text-white px-5 py-3 rounded-xl shadow-md"
-                >
-                  <LayoutDashboard className="w-4 h-4 text-pryce-cyan" />
-                  <span>Open Company Dashboard</span>
-                </Link>
+                <>
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full flex items-center justify-center space-x-2 text-sm font-bold bg-pryce-navy text-white px-5 py-3 rounded-xl shadow-md"
+                  >
+                    <LayoutDashboard className="w-4 h-4 text-pryce-cyan" />
+                    <span>Open Company Dashboard</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      logout();
+                      toast.info('You have been signed out.');
+                    }}
+                    className="w-full flex items-center justify-center space-x-2 text-sm font-bold bg-rose-50 text-rose-600 px-5 py-2.5 rounded-xl"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Logout</span>
+                  </button>
+                </>
               ) : (
                 <>
                   <Link

@@ -138,6 +138,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAccess(null);
   }, []);
 
+  const logout = useCallback(() => {
+    const activeToken = localStorage.getItem(TOKEN_KEY);
+    if (activeToken) {
+      fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${activeToken}` }
+      }).catch(() => {});
+    }
+    clearSession();
+  }, [clearSession]);
+
   const refreshProfile = useCallback(async () => {
     const activeToken = localStorage.getItem(TOKEN_KEY);
     if (!activeToken) {
@@ -148,19 +159,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await fetch('/api/auth/me', {
         headers: { Authorization: `Bearer ${activeToken}` }
       });
-      if (!res.ok) {
+      if (res.status === 401) {
         clearSession();
         return;
       }
+      if (!res.ok) return;
       const data = await res.json();
       if (data.success && data.company) {
         setCompany(data.company);
         setAccess(data.access);
-      } else {
-        clearSession();
       }
     } catch {
-      // Keep token if offline momentarily
+      // Preserve persistent session on transient network errors
     } finally {
       setLoading(false);
     }
@@ -273,7 +283,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         register,
         login,
-        logout: clearSession,
+        logout,
         activateSubscription,
         mutateWorkspace,
         refreshProfile

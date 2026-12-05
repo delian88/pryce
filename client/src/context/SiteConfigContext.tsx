@@ -6,6 +6,8 @@ export interface LiveSiteSettings {
   shortName: string;
   tagline: string;
   logoUrl: string;
+  defaultCurrency: string;
+  currencySymbol: string;
   heroBadgeLeft: string;
   heroBadgeRight: string;
   heroHeadlinePrefix: string;
@@ -32,11 +34,31 @@ export interface LivePackage {
   sortOrder: number;
 }
 
+export const CURRENCY_PRESETS: { code: string; symbol: string; name: string }[] = [
+  { code: 'NGN', symbol: '₦', name: 'Nigerian Naira (₦)' },
+  { code: 'USD', symbol: '$', name: 'US Dollar ($)' },
+  { code: 'GBP', symbol: '£', name: 'British Pound (£)' },
+  { code: 'EUR', symbol: '€', name: 'Euro (€)' },
+  { code: 'GHS', symbol: '₵', name: 'Ghanaian Cedi (₵)' },
+  { code: 'KES', symbol: 'KSh ', name: 'Kenyan Shilling (KSh)' },
+  { code: 'ZAR', symbol: 'R', name: 'South African Rand (R)' },
+  { code: 'CAD', symbol: 'C$', name: 'Canadian Dollar (C$)' }
+];
+
+export function getSymbolForCurrency(code?: string, fallbackSymbol = '₦'): string {
+  if (!code) return fallbackSymbol;
+  const upper = code.trim().toUpperCase();
+  const preset = CURRENCY_PRESETS.find((c) => c.code === upper);
+  return preset ? preset.symbol : `${upper} `;
+}
+
 const DEFAULT_SETTINGS: LiveSiteSettings = {
   companyName: siteMetadata.name,
   shortName: siteMetadata.shortName,
   tagline: siteMetadata.tagline,
   logoUrl: '/assets/favicon-128x128.png',
+  defaultCurrency: 'NGN',
+  currencySymbol: '₦',
   heroBadgeLeft: heroContent.badgeLeft,
   heroBadgeRight: heroContent.badgeRight,
   heroHeadlinePrefix: heroContent.headlinePrefix,
@@ -51,12 +73,14 @@ const DEFAULT_SETTINGS: LiveSiteSettings = {
 interface SiteConfigContextValue {
   settings: LiveSiteSettings;
   packages: LivePackage[];
+  formatCurrency: (amount: number, overrideCurrency?: string) => string;
   refreshSiteConfig: () => Promise<void>;
 }
 
 const SiteConfigContext = createContext<SiteConfigContextValue>({
   settings: DEFAULT_SETTINGS,
   packages: [],
+  formatCurrency: (amount) => `₦${Number(amount || 0).toLocaleString()}`,
   refreshSiteConfig: async () => {}
 });
 
@@ -82,8 +106,20 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     refreshSiteConfig();
   }, [refreshSiteConfig]);
 
+  const formatCurrency = useCallback(
+    (amount: number, overrideCurrency?: string) => {
+      const num = Number(amount || 0).toLocaleString();
+      if (overrideCurrency && overrideCurrency.toUpperCase() !== settings.defaultCurrency.toUpperCase()) {
+        return `${getSymbolForCurrency(overrideCurrency)}${num}`;
+      }
+      const sym = settings.currencySymbol || getSymbolForCurrency(settings.defaultCurrency, '₦');
+      return `${sym}${num}`;
+    },
+    [settings.defaultCurrency, settings.currencySymbol]
+  );
+
   return (
-    <SiteConfigContext.Provider value={{ settings, packages, refreshSiteConfig }}>
+    <SiteConfigContext.Provider value={{ settings, packages, formatCurrency, refreshSiteConfig }}>
       {children}
     </SiteConfigContext.Provider>
   );

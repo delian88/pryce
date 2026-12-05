@@ -5,7 +5,6 @@ import { getPool, isPostgresActive } from './db.js';
 import { hashPassword, verifyPassword } from './auth.js';
 
 const AUTH_SECRET = process.env.AUTH_SECRET || 'pryce-maas-platform-jwt-secret-key-2026';
-const ADMIN_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface AdminUserRecord {
   id: string;
@@ -38,6 +37,8 @@ export interface SiteSettings {
   shortName: string;
   tagline: string;
   logoUrl: string;
+  defaultCurrency: string;
+  currencySymbol: string;
   heroBadgeLeft: string;
   heroBadgeRight: string;
   heroHeadlinePrefix: string;
@@ -79,6 +80,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   shortName: 'Pryce',
   tagline: 'All-in-One Marketing, Sales & ShotoraAI Subscription Platform',
   logoUrl: '/assets/favicon-128x128.png',
+  defaultCurrency: 'NGN',
+  currencySymbol: '₦',
   heroBadgeLeft: 'Marketing-as-a-Service (MaaS)',
   heroBadgeRight: 'Powered by Integrated ShotoraAI',
   heroHeadlinePrefix: 'Your Entire Marketing, Sales &',
@@ -102,7 +105,7 @@ export const DEFAULT_PACKAGES: Omit<PackageRecord, 'updatedAt'>[] = [
       'Launch structured B2B & B2C outreach without building an internal department. Ideal for SMEs, startups, and regional businesses.',
     monthlyPrice: 0,
     annualPrice: 0,
-    currency: 'USD',
+    currency: 'NGN',
     features: [
       'KYM Background Checks & Digital Marketer ID',
       'Email Engine (up to 10,000/mo), E-Brochures & E-Flyers',
@@ -122,7 +125,7 @@ export const DEFAULT_PACKAGES: Omit<PackageRecord, 'updatedAt'>[] = [
       'Full-funnel AI marketing, live inventory & product movement tracking, and omnichannel ShotoraAI voice & WhatsApp support.',
     monthlyPrice: 0,
     annualPrice: 0,
-    currency: 'USD',
+    currency: 'NGN',
     features: [
       'Full KYM Dossier, Branded QR ID & Bi-weekly Coaching',
       'AI Digital Marketing Engine & 5 Social Channels',
@@ -141,7 +144,7 @@ export const DEFAULT_PACKAGES: Omit<PackageRecord, 'updatedAt'>[] = [
       'High-volume omnichannel automation, multi-warehouse stock governance, and custom banking integrations.',
     monthlyPrice: 0,
     annualPrice: 0,
-    currency: 'USD',
+    currency: 'NGN',
     features: [
       'Multi-region Headhunting, Enhanced KYM & Pryce Academy',
       'Unlimited Email + Dedicated IP & Unlimited Social Listening',
@@ -158,7 +161,8 @@ export function createAdminToken(adminId: string, email: string): string {
     sub: adminId,
     email,
     role: 'admin',
-    exp: Date.now() + ADMIN_TOKEN_TTL_MS
+    iat: Date.now(),
+    persistent: true
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
   const signature = crypto
@@ -183,9 +187,10 @@ export function verifyAdminToken(token: string): { sub: string; email: string } 
       return null;
     }
     const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf-8'));
-    if (payload.role !== 'admin' || !payload.sub || !payload.exp || Date.now() > payload.exp) {
+    if (payload.role !== 'admin' || !payload.sub) {
       return null;
     }
+    // Admin session stays active until explicit logout
     return { sub: payload.sub, email: payload.email };
   } catch {
     return null;
@@ -425,7 +430,7 @@ export class AdminStore {
       tagline: input.tagline?.trim() || '',
       monthlyPrice: Number(input.monthlyPrice) || 0,
       annualPrice: Number(input.annualPrice) || 0,
-      currency: input.currency || 'USD',
+      currency: input.currency || 'NGN',
       features: Array.isArray(input.features) ? input.features.filter(Boolean) : [],
       isActive: input.isActive !== undefined ? Boolean(input.isActive) : true,
       sortOrder: Number(input.sortOrder) || 0,
@@ -525,7 +530,7 @@ export class AdminStore {
       tier: input.tier,
       billingCycle: input.billingCycle || 'monthly',
       amount: Number(input.amount) || 0,
-      currency: input.currency || 'USD',
+      currency: input.currency || 'NGN',
       status: input.status || 'Paid',
       reference: input.reference?.trim() || `PRYCE-${Date.now().toString().slice(-6)}`,
       method: input.method?.trim() || 'Bank Transfer',

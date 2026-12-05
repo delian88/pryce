@@ -428,6 +428,17 @@ app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response):
   });
 });
 
+app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  await adminStore.logAudit({
+    actorType: 'company',
+    actorEmail: req.company!.email,
+    action: 'USER_LOGOUT',
+    target: req.company!.companyName,
+    ipAddress: getClientIp(req)
+  });
+  res.json({ success: true, message: 'Signed out successfully.' });
+});
+
 app.post('/api/dashboard/subscribe', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const parsed = activateSubscriptionSchema.safeParse(req.body);
@@ -472,7 +483,7 @@ app.post('/api/dashboard/subscribe', requireAuth, async (req: AuthenticatedReque
       tier: parsed.data.tier,
       billingCycle: parsed.data.billingCycle,
       amount,
-      currency: matchedPkg?.currency || 'USD',
+      currency: matchedPkg?.currency || (await adminStore.getSiteSettings()).defaultCurrency || 'NGN',
       status: 'Paid',
       method: 'Self-Service Subscription'
     });
@@ -600,6 +611,17 @@ app.get('/api/admin/me', requireAdmin, (req: AuthenticatedRequest, res: Response
     success: true,
     admin: { id: a.id, name: a.name, email: a.email, role: a.role, lastLoginAt: a.lastLoginAt }
   });
+});
+
+app.post('/api/admin/logout', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  await adminStore.logAudit({
+    actorType: 'admin',
+    actorEmail: req.admin!.email,
+    action: 'ADMIN_LOGOUT',
+    target: 'Admin Portal',
+    ipAddress: getClientIp(req)
+  });
+  res.json({ success: true, message: 'Admin signed out.' });
 });
 
 app.get('/api/admin/overview', requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
@@ -809,7 +831,7 @@ app.post('/api/admin/payments', requireAdmin, async (req: AuthenticatedRequest, 
       tier: body.tier || 'scale',
       billingCycle: body.billingCycle || 'monthly',
       amount: Number(body.amount) || 0,
-      currency: body.currency || 'USD',
+      currency: body.currency || (await adminStore.getSiteSettings()).defaultCurrency || 'NGN',
       status: body.status || 'Paid',
       reference: body.reference,
       method: body.method || 'Bank Transfer'
