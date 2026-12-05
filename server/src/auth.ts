@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { getPool, isPostgresActive } from './db.js';
 
 export type ModuleId =
   | 'recruitment-kym'
@@ -34,6 +35,7 @@ export interface WorkspaceMarketer {
   territory: string;
   kymStatus: 'Verified' | 'Pending';
   qrId: string;
+  createdAt?: string;
 }
 
 export interface WorkspaceLead {
@@ -43,6 +45,7 @@ export interface WorkspaceLead {
   stage: 'New' | 'Qualified' | 'Proposal' | 'Closed Won';
   value: number;
   assignedTo: string;
+  createdAt?: string;
 }
 
 export interface WorkspaceCampaign {
@@ -51,6 +54,7 @@ export interface WorkspaceCampaign {
   tool: 'Email Engine' | 'E-Brochure' | 'AI Digital Engine' | 'AI Social Media' | 'E-Flyer';
   status: 'Active' | 'Scheduled' | 'Draft';
   reach: string;
+  createdAt?: string;
 }
 
 export interface WorkspaceInventoryItem {
@@ -60,6 +64,16 @@ export interface WorkspaceInventoryItem {
   warehouseStock: number;
   allocatedToMarketers: number;
   status: 'Healthy' | 'Low Stock';
+  updatedAt?: string;
+}
+
+export interface WorkspaceTrainingModule {
+  id: string;
+  title: string;
+  category: string;
+  progressPct: number;
+  status: string;
+  updatedAt?: string;
 }
 
 export interface CompanyRecord {
@@ -81,6 +95,7 @@ export interface CompanyRecord {
     leads: WorkspaceLead[];
     campaigns: WorkspaceCampaign[];
     inventory: WorkspaceInventoryItem[];
+    training: WorkspaceTrainingModule[];
     shotoraChannels: {
       phoneNumber: string;
       whatsappLine: string;
@@ -191,102 +206,17 @@ export function computeAccessState(company: CompanyRecord, nowMs = Date.now()): 
   };
 }
 
-export function createInitialWorkspace(companyName: string): CompanyRecord['workspace'] {
-  const cleanCode = companyName
-    .replace(/[^A-Za-z0-9]/g, '')
-    .toUpperCase()
-    .slice(0, 4) || 'PRYC';
-
+export function createInitialWorkspace(): CompanyRecord['workspace'] {
   return {
-    marketers: [
-      {
-        id: 'mkt_1',
-        name: 'Chidi Okafor',
-        role: 'Field Sales Representative',
-        territory: 'Lagos Metro',
-        kymStatus: 'Verified',
-        qrId: `PRYCE-${cleanCode}-001`
-      },
-      {
-        id: 'mkt_2',
-        name: 'Amina Yusuf',
-        role: 'B2B Business Development Rep',
-        territory: 'Abuja FCT',
-        kymStatus: 'Verified',
-        qrId: `PRYCE-${cleanCode}-002`
-      }
-    ],
-    leads: [
-      {
-        id: 'lead_1',
-        clientName: 'Meridian Retail Group',
-        channel: 'ShotoraAI WhatsApp',
-        stage: 'Qualified',
-        value: 4500,
-        assignedTo: 'Chidi Okafor'
-      },
-      {
-        id: 'lead_2',
-        clientName: 'Apex Distributors Ltd',
-        channel: 'Field Marketer',
-        stage: 'Proposal',
-        value: 12000,
-        assignedTo: 'Amina Yusuf'
-      },
-      {
-        id: 'lead_3',
-        clientName: 'Crestline Logistics',
-        channel: 'Web Chat',
-        stage: 'Closed Won',
-        value: 8200,
-        assignedTo: 'Chidi Okafor'
-      }
-    ],
-    campaigns: [
-      {
-        id: 'cmp_1',
-        name: `${companyName} Product Launch Drip`,
-        tool: 'Email Engine',
-        status: 'Active',
-        reach: '4,200 prospects'
-      },
-      {
-        id: 'cmp_2',
-        name: 'Q4 Interactive Catalog (Brand-Locked)',
-        tool: 'E-Brochure',
-        status: 'Active',
-        reach: '1,180 QR shares'
-      },
-      {
-        id: 'cmp_3',
-        name: 'AI Social Awareness Calendar',
-        tool: 'AI Social Media',
-        status: 'Scheduled',
-        reach: '5 channels'
-      }
-    ],
-    inventory: [
-      {
-        id: 'inv_1',
-        sku: `${cleanCode}-101`,
-        product: 'Flagship Commercial Pack',
-        warehouseStock: 420,
-        allocatedToMarketers: 85,
-        status: 'Healthy'
-      },
-      {
-        id: 'inv_2',
-        sku: `${cleanCode}-204`,
-        product: 'Enterprise Starter Bundle',
-        warehouseStock: 34,
-        allocatedToMarketers: 18,
-        status: 'Low Stock'
-      }
-    ],
+    marketers: [],
+    leads: [],
+    campaigns: [],
+    inventory: [],
+    training: [],
     shotoraChannels: {
-      phoneNumber: '+1 (800) 582-7923 (Trial Line)',
-      whatsappLine: 'WhatsApp Business AI Provisioned',
-      webChatStatus: 'Active',
+      phoneNumber: 'Pending Provisioning',
+      whatsappLine: 'Pending Provisioning',
+      webChatStatus: 'Pending Setup',
       avgResponseSec: 3.2
     }
   };
@@ -305,61 +235,9 @@ export class CompanyStore {
     if (!fs.existsSync(this.filePath)) {
       fs.writeFileSync(this.filePath, JSON.stringify([], null, 2), 'utf-8');
     }
-    this.ensureDemoAccounts();
   }
 
-  private ensureDemoAccounts(): void {
-    const list = this.readAll();
-    let changed = false;
-    const now = Date.now();
-
-    if (!list.some((c) => c.email === 'demo@pryceintercontinental.com')) {
-      list.push({
-        id: 'comp_demo_trial',
-        companyName: 'Horizon Commerce Ltd (Demo)',
-        contactName: 'Tunde Adeyemi',
-        email: 'demo@pryceintercontinental.com',
-        phone: '+234 800 582 7923',
-        industry: 'FMCG & Retail Distribution',
-        passwordHash: hashPassword('PryceDemo123!'),
-        createdAt: new Date(now).toISOString(),
-        trialEndsAt: new Date(now + TRIAL_DURATION_MS).toISOString(),
-        subscriptionStatus: 'trial',
-        subscriptionTier: null,
-        billingCycle: null,
-        subscribedAt: null,
-        workspace: createInitialWorkspace('Horizon Commerce Ltd')
-      });
-      changed = true;
-    }
-
-    if (!list.some((c) => c.email === 'expired@pryceintercontinental.com')) {
-      const tenDaysAgo = now - 10 * 24 * 60 * 60 * 1000;
-      list.push({
-        id: 'comp_demo_expired',
-        companyName: 'Crestline Retail Ltd (Expired Trial)',
-        contactName: 'Ngozi Okafor',
-        email: 'expired@pryceintercontinental.com',
-        phone: '+234 800 582 7924',
-        industry: 'FMCG & Retail Distribution',
-        passwordHash: hashPassword('PryceDemo123!'),
-        createdAt: new Date(tenDaysAgo).toISOString(),
-        trialEndsAt: new Date(tenDaysAgo + TRIAL_DURATION_MS).toISOString(),
-        subscriptionStatus: 'trial',
-        subscriptionTier: null,
-        billingCycle: null,
-        subscribedAt: null,
-        workspace: createInitialWorkspace('Crestline Retail Ltd')
-      });
-      changed = true;
-    }
-
-    if (changed) {
-      this.writeAll(list);
-    }
-  }
-
-  private readAll(): CompanyRecord[] {
+  private readAllJson(): CompanyRecord[] {
     try {
       const raw = fs.readFileSync(this.filePath, 'utf-8');
       return JSON.parse(raw);
@@ -368,57 +246,416 @@ export class CompanyStore {
     }
   }
 
-  private writeAll(list: CompanyRecord[]): void {
+  private writeAllJson(list: CompanyRecord[]): void {
     fs.writeFileSync(this.filePath, JSON.stringify(list, null, 2), 'utf-8');
   }
 
-  findByEmail(email: string): CompanyRecord | undefined {
+  private async hydrateCompanyFromPg(row: any): Promise<CompanyRecord> {
+    const pool = getPool()!;
+    const [marketersRes, leadsRes, campaignsRes, inventoryRes, trainingRes, shotoraRes] =
+      await Promise.all([
+        pool.query(
+          'SELECT id, name, role, territory, kym_status, qr_id, created_at FROM marketers WHERE company_id = $1 ORDER BY created_at DESC',
+          [row.id]
+        ),
+        pool.query(
+          'SELECT id, client_name, channel, stage, value, assigned_to, created_at FROM crm_leads WHERE company_id = $1 ORDER BY created_at DESC',
+          [row.id]
+        ),
+        pool.query(
+          'SELECT id, name, tool, status, reach, created_at FROM marketing_campaigns WHERE company_id = $1 ORDER BY created_at DESC',
+          [row.id]
+        ),
+        pool.query(
+          'SELECT id, sku, product, warehouse_stock, allocated_to_marketers, status, updated_at FROM inventory_items WHERE company_id = $1 ORDER BY updated_at DESC',
+          [row.id]
+        ),
+        pool.query(
+          'SELECT id, title, category, progress_pct, status, updated_at FROM training_modules WHERE company_id = $1 ORDER BY updated_at DESC',
+          [row.id]
+        ),
+        pool.query(
+          'SELECT phone_number, whatsapp_line, web_chat_status, avg_response_sec FROM shotora_channels WHERE company_id = $1',
+          [row.id]
+        )
+      ]);
+
+    const shotoraRow = shotoraRes.rows[0];
+
+    return {
+      id: row.id,
+      companyName: row.company_name,
+      contactName: row.contact_name,
+      email: row.email,
+      phone: row.phone || undefined,
+      industry: row.industry || undefined,
+      passwordHash: row.password_hash,
+      createdAt: new Date(row.created_at).toISOString(),
+      trialEndsAt: new Date(row.trial_ends_at).toISOString(),
+      subscriptionStatus: row.subscription_status,
+      subscriptionTier: row.subscription_tier || null,
+      billingCycle: row.billing_cycle || null,
+      subscribedAt: row.subscribed_at ? new Date(row.subscribed_at).toISOString() : null,
+      workspace: {
+        marketers: marketersRes.rows.map((m: any) => ({
+          id: m.id,
+          name: m.name,
+          role: m.role,
+          territory: m.territory,
+          kymStatus: m.kym_status,
+          qrId: m.qr_id,
+          createdAt: new Date(m.created_at).toISOString()
+        })),
+        leads: leadsRes.rows.map((l: any) => ({
+          id: l.id,
+          clientName: l.client_name,
+          channel: l.channel,
+          stage: l.stage,
+          value: Number(l.value) || 0,
+          assignedTo: l.assigned_to,
+          createdAt: new Date(l.created_at).toISOString()
+        })),
+        campaigns: campaignsRes.rows.map((c: any) => ({
+          id: c.id,
+          name: c.name,
+          tool: c.tool,
+          status: c.status,
+          reach: c.reach,
+          createdAt: new Date(c.created_at).toISOString()
+        })),
+        inventory: inventoryRes.rows.map((i: any) => ({
+          id: i.id,
+          sku: i.sku,
+          product: i.product,
+          warehouseStock: Number(i.warehouse_stock) || 0,
+          allocatedToMarketers: Number(i.allocated_to_marketers) || 0,
+          status: i.status,
+          updatedAt: new Date(i.updated_at).toISOString()
+        })),
+        training: trainingRes.rows.map((t: any) => ({
+          id: t.id,
+          title: t.title,
+          category: t.category,
+          progressPct: Number(t.progress_pct) || 0,
+          status: t.status,
+          updatedAt: new Date(t.updated_at).toISOString()
+        })),
+        shotoraChannels: shotoraRow
+          ? {
+              phoneNumber: shotoraRow.phone_number,
+              whatsappLine: shotoraRow.whatsapp_line,
+              webChatStatus: shotoraRow.web_chat_status,
+              avgResponseSec: Number(shotoraRow.avg_response_sec) || 3.2
+            }
+          : {
+              phoneNumber: 'Pending Provisioning',
+              whatsappLine: 'Pending Provisioning',
+              webChatStatus: 'Pending Setup',
+              avgResponseSec: 3.2
+            }
+      }
+    };
+  }
+
+  async findByEmail(email: string): Promise<CompanyRecord | undefined> {
     const normalized = email.trim().toLowerCase();
-    return this.readAll().find((c) => c.email === normalized);
+    if (isPostgresActive()) {
+      const res = await getPool()!.query('SELECT * FROM companies WHERE email = $1 LIMIT 1', [
+        normalized
+      ]);
+      if (res.rows.length === 0) return undefined;
+      return this.hydrateCompanyFromPg(res.rows[0]);
+    }
+    return this.readAllJson().find((c) => c.email === normalized);
   }
 
-  findById(id: string): CompanyRecord | undefined {
-    return this.readAll().find((c) => c.id === id);
+  async findById(id: string): Promise<CompanyRecord | undefined> {
+    if (isPostgresActive()) {
+      const res = await getPool()!.query('SELECT * FROM companies WHERE id = $1 LIMIT 1', [id]);
+      if (res.rows.length === 0) return undefined;
+      return this.hydrateCompanyFromPg(res.rows[0]);
+    }
+    return this.readAllJson().find((c) => c.id === id);
   }
 
-  create(input: {
+  async create(input: {
     companyName: string;
     contactName: string;
     email: string;
     phone?: string;
     industry?: string;
     password: string;
-  }): CompanyRecord {
-    const list = this.readAll();
+  }): Promise<CompanyRecord> {
     const now = Date.now();
+    const id = `comp_${now}_${Math.random().toString(36).substring(2, 7)}`;
+    const createdAt = new Date(now).toISOString();
+    const trialEndsAt = new Date(now + TRIAL_DURATION_MS).toISOString();
+    const passwordHash = hashPassword(input.password);
+    const normalizedEmail = input.email.trim().toLowerCase();
+
+    if (isPostgresActive()) {
+      const pool = getPool()!;
+      await pool.query(
+        `INSERT INTO companies (id, company_name, contact_name, email, phone, industry, password_hash, created_at, trial_ends_at, subscription_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'trial')`,
+        [
+          id,
+          input.companyName.trim(),
+          input.contactName.trim(),
+          normalizedEmail,
+          input.phone?.trim() || null,
+          input.industry?.trim() || null,
+          passwordHash,
+          createdAt,
+          trialEndsAt
+        ]
+      );
+      await pool.query(
+        `INSERT INTO shotora_channels (company_id, phone_number, whatsapp_line, web_chat_status, avg_response_sec)
+         VALUES ($1, 'Pending Provisioning', 'Pending Provisioning', 'Pending Setup', 3.2)
+         ON CONFLICT (company_id) DO NOTHING`,
+        [id]
+      );
+      return (await this.findById(id))!;
+    }
+
+    const list = this.readAllJson();
     const record: CompanyRecord = {
-      id: `comp_${now}_${Math.random().toString(36).substring(2, 7)}`,
+      id,
       companyName: input.companyName.trim(),
       contactName: input.contactName.trim(),
-      email: input.email.trim().toLowerCase(),
+      email: normalizedEmail,
       phone: input.phone?.trim(),
       industry: input.industry?.trim(),
-      passwordHash: hashPassword(input.password),
-      createdAt: new Date(now).toISOString(),
-      trialEndsAt: new Date(now + TRIAL_DURATION_MS).toISOString(),
+      passwordHash,
+      createdAt,
+      trialEndsAt,
       subscriptionStatus: 'trial',
       subscriptionTier: null,
       billingCycle: null,
       subscribedAt: null,
-      workspace: createInitialWorkspace(input.companyName.trim())
+      workspace: createInitialWorkspace()
     };
     list.unshift(record);
-    this.writeAll(list);
+    this.writeAllJson(list);
     return record;
   }
 
-  update(id: string, updater: (company: CompanyRecord) => CompanyRecord): CompanyRecord | null {
-    const list = this.readAll();
-    const idx = list.findIndex((c) => c.id === id);
+  async activateSubscription(
+    companyId: string,
+    tier: 'growth' | 'scale' | 'enterprise',
+    billingCycle: 'monthly' | 'annual'
+  ): Promise<CompanyRecord | null> {
+    const subscribedAt = new Date().toISOString();
+    if (isPostgresActive()) {
+      await getPool()!.query(
+        `UPDATE companies
+         SET subscription_status = 'active', subscription_tier = $2, billing_cycle = $3, subscribed_at = $4
+         WHERE id = $1`,
+        [companyId, tier, billingCycle, subscribedAt]
+      );
+      return (await this.findById(companyId)) || null;
+    }
+
+    const list = this.readAllJson();
+    const idx = list.findIndex((c) => c.id === companyId);
     if (idx === -1) return null;
-    const updated = updater(list[idx]);
-    list[idx] = updated;
-    this.writeAll(list);
-    return updated;
+    list[idx] = {
+      ...list[idx],
+      subscriptionStatus: 'active',
+      subscriptionTier: tier,
+      billingCycle,
+      subscribedAt
+    };
+    this.writeAllJson(list);
+    return list[idx];
+  }
+
+  async addWorkspaceRecord(
+    company: CompanyRecord,
+    moduleId: ModuleId,
+    body: Record<string, any>
+  ): Promise<CompanyRecord | null> {
+    const nowIso = new Date().toISOString();
+
+    if (isPostgresActive()) {
+      const pool = getPool()!;
+      if (moduleId === 'recruitment-kym' && body.name) {
+        const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM marketers WHERE company_id = $1', [
+          company.id
+        ]);
+        const nextNum = (countRes.rows[0]?.cnt || 0) + 1;
+        const code = company.companyName.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4) || 'PRYC';
+        await pool.query(
+          `INSERT INTO marketers (id, company_id, name, role, territory, kym_status, qr_id)
+           VALUES ($1, $2, $3, $4, $5, 'Pending', $6)`,
+          [
+            `mkt_${Date.now()}`,
+            company.id,
+            String(body.name).trim(),
+            String(body.role || 'Field Marketer').trim(),
+            String(body.territory || 'Regional').trim(),
+            `PRYCE-${code}-${String(nextNum).padStart(3, '0')}`
+          ]
+        );
+      } else if (moduleId === 'crm-erp' && body.clientName) {
+        await pool.query(
+          `INSERT INTO crm_leads (id, company_id, client_name, channel, stage, value, assigned_to)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [
+            `lead_${Date.now()}`,
+            company.id,
+            String(body.clientName).trim(),
+            String(body.channel || 'Field Marketer'),
+            String(body.stage || 'New'),
+            Number(body.value) || 0,
+            String(body.assignedTo || company.workspace.marketers[0]?.name || 'Unassigned')
+          ]
+        );
+      } else if (moduleId === 'marketing-tools' && body.name) {
+        await pool.query(
+          `INSERT INTO marketing_campaigns (id, company_id, name, tool, status, reach)
+           VALUES ($1, $2, $3, $4, 'Active', $5)`,
+          [
+            `cmp_${Date.now()}`,
+            company.id,
+            String(body.name).trim(),
+            String(body.tool || 'AI Digital Engine'),
+            String(body.reach || 'Targeted audience')
+          ]
+        );
+      } else if (moduleId === 'inventory-movement' && body.product) {
+        const stock = Number(body.warehouseStock) || 0;
+        await pool.query(
+          `INSERT INTO inventory_items (id, company_id, sku, product, warehouse_stock, allocated_to_marketers, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [
+            `inv_${Date.now()}`,
+            company.id,
+            String(body.sku || `SKU-${Date.now().toString().slice(-4)}`).trim(),
+            String(body.product).trim(),
+            stock,
+            Number(body.allocatedToMarketers) || 0,
+            stock < 50 ? 'Low Stock' : 'Healthy'
+          ]
+        );
+      } else if (moduleId === 'brand-training' && body.title) {
+        await pool.query(
+          `INSERT INTO training_modules (id, company_id, title, category, progress_pct, status)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            `trn_${Date.now()}`,
+            company.id,
+            String(body.title).trim(),
+            String(body.category || 'Product Curriculum').trim(),
+            Number(body.progressPct) || 0,
+            String(body.status || 'Scheduled')
+          ]
+        );
+      } else if (moduleId === 'shotora-ai') {
+        await pool.query(
+          `INSERT INTO shotora_channels (company_id, phone_number, whatsapp_line, web_chat_status, avg_response_sec, updated_at)
+           VALUES ($1, $2, $3, $4, 3.2, NOW())
+           ON CONFLICT (company_id) DO UPDATE SET
+             phone_number = EXCLUDED.phone_number,
+             whatsapp_line = EXCLUDED.whatsapp_line,
+             web_chat_status = EXCLUDED.web_chat_status,
+             updated_at = NOW()`,
+          [
+            company.id,
+            String(body.phoneNumber || company.workspace.shotoraChannels.phoneNumber),
+            String(body.whatsappLine || company.workspace.shotoraChannels.whatsappLine),
+            String(body.webChatStatus || 'Active')
+          ]
+        );
+      }
+      return (await this.findById(company.id)) || null;
+    }
+
+    // JSON fallback
+    const list = this.readAllJson();
+    const idx = list.findIndex((c) => c.id === company.id);
+    if (idx === -1) return null;
+    const next = { ...list[idx], workspace: { ...list[idx].workspace } };
+    if (!next.workspace.training) next.workspace.training = [];
+
+    if (moduleId === 'recruitment-kym' && body.name) {
+      const nextNum = next.workspace.marketers.length + 1;
+      const code = next.companyName.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4) || 'PRYC';
+      next.workspace.marketers = [
+        {
+          id: `mkt_${Date.now()}`,
+          name: String(body.name).trim(),
+          role: String(body.role || 'Field Marketer').trim(),
+          territory: String(body.territory || 'Regional').trim(),
+          kymStatus: 'Pending',
+          qrId: `PRYCE-${code}-${String(nextNum).padStart(3, '0')}`,
+          createdAt: nowIso
+        },
+        ...next.workspace.marketers
+      ];
+    } else if (moduleId === 'crm-erp' && body.clientName) {
+      next.workspace.leads = [
+        {
+          id: `lead_${Date.now()}`,
+          clientName: String(body.clientName).trim(),
+          channel: body.channel || 'Field Marketer',
+          stage: body.stage || 'New',
+          value: Number(body.value) || 0,
+          assignedTo: String(body.assignedTo || next.workspace.marketers[0]?.name || 'Unassigned'),
+          createdAt: nowIso
+        },
+        ...next.workspace.leads
+      ];
+    } else if (moduleId === 'marketing-tools' && body.name) {
+      next.workspace.campaigns = [
+        {
+          id: `cmp_${Date.now()}`,
+          name: String(body.name).trim(),
+          tool: body.tool || 'AI Digital Engine',
+          status: 'Active',
+          reach: String(body.reach || 'Targeted audience'),
+          createdAt: nowIso
+        },
+        ...next.workspace.campaigns
+      ];
+    } else if (moduleId === 'inventory-movement' && body.product) {
+      const stock = Number(body.warehouseStock) || 0;
+      next.workspace.inventory = [
+        {
+          id: `inv_${Date.now()}`,
+          sku: String(body.sku || `SKU-${Date.now().toString().slice(-4)}`).trim(),
+          product: String(body.product).trim(),
+          warehouseStock: stock,
+          allocatedToMarketers: Number(body.allocatedToMarketers) || 0,
+          status: stock < 50 ? 'Low Stock' : 'Healthy',
+          updatedAt: nowIso
+        },
+        ...next.workspace.inventory
+      ];
+    } else if (moduleId === 'brand-training' && body.title) {
+      next.workspace.training = [
+        {
+          id: `trn_${Date.now()}`,
+          title: String(body.title).trim(),
+          category: String(body.category || 'Product Curriculum').trim(),
+          progressPct: Number(body.progressPct) || 0,
+          status: String(body.status || 'Scheduled'),
+          updatedAt: nowIso
+        },
+        ...next.workspace.training
+      ];
+    } else if (moduleId === 'shotora-ai') {
+      next.workspace.shotoraChannels = {
+        ...next.workspace.shotoraChannels,
+        phoneNumber: String(body.phoneNumber || next.workspace.shotoraChannels.phoneNumber),
+        whatsappLine: String(body.whatsappLine || next.workspace.shotoraChannels.whatsappLine),
+        webChatStatus: (body.webChatStatus as 'Active' | 'Pending Setup') || 'Active'
+      };
+    }
+
+    list[idx] = next;
+    this.writeAllJson(list);
+    return next;
   }
 }

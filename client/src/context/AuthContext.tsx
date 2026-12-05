@@ -41,6 +41,16 @@ export interface WorkspaceInventoryItem {
   warehouseStock: number;
   allocatedToMarketers: number;
   status: 'Healthy' | 'Low Stock';
+  updatedAt?: string;
+}
+
+export interface WorkspaceTrainingModule {
+  id: string;
+  title: string;
+  category: string;
+  progressPct: number;
+  status: string;
+  updatedAt?: string;
 }
 
 export interface CompanyProfile {
@@ -61,6 +71,7 @@ export interface CompanyProfile {
     leads: WorkspaceLead[];
     campaigns: WorkspaceCampaign[];
     inventory: WorkspaceInventoryItem[];
+    training?: WorkspaceTrainingModule[];
     shotoraChannels: {
       phoneNumber: string;
       whatsappLine: string;

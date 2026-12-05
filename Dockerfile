@@ -29,6 +29,7 @@ COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=server-build /app/server/dist ./dist
+COPY server/sql ./sql
 COPY --from=client-build /app/client/dist /app/client/dist
 
 RUN mkdir -p /app/server/data && chown -R node:node /app/server/data
