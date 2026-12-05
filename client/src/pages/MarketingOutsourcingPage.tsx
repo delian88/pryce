@@ -96,16 +96,16 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-200 shadow-soft">
-              <div className="text-xs font-bold text-pryce-blue uppercase mb-2">Tier 1: Growth Launch</div>
-              <h4 className="text-xl font-bold font-display text-pryce-navy mb-3">Targeted Acquisition Squad</h4>
+              <div className="text-xs font-bold text-pryce-blue uppercase mb-2">Tier 1: Pryce Growth (1–5 Marketers)</div>
+              <h4 className="text-xl font-bold font-display text-pryce-navy mb-3">Core AI Marketing Suite</h4>
               <p className="text-xs text-slate-600 mb-6 leading-relaxed">
-                Ideal for mid-market brands requiring immediate pipeline injection through targeted paid media and outbound email sequences.
+                Ideal for SMEs, startups, and regional businesses launching structured B2B &amp; B2C outreach.
               </p>
               <ul className="space-y-2 text-xs text-slate-700 mb-6 font-medium">
-                <li>✓ Dedicated Campaign Lead</li>
-                <li>✓ Paid Media Specialist</li>
-                <li>✓ Copywriter & Creative Designer</li>
-                <li>✓ Bi-weekly Attribution Reviews</li>
+                <li>✓ Up to 10,000 emails/mo + templates</li>
+                <li>✓ Customizable E-Brochure &amp; E-Flyer templates</li>
+                <li>✓ Basic AI Digital Marketing ad-copy generator</li>
+                <li>✓ AI Social Media management (2 channels)</li>
               </ul>
               <button
                 onClick={onOpenEvaluation}
@@ -116,16 +116,16 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
             </div>
 
             <div className="bg-gradient-to-br from-pryce-navy to-pryce-dark text-white p-5 sm:p-8 rounded-3xl border border-blue-400/30 shadow-card">
-              <div className="text-xs font-bold text-pryce-cyan uppercase mb-2">Tier 2: Full-Funnel Engine</div>
-              <h4 className="text-xl font-bold font-display text-white mb-3">Complete Marketing Department</h4>
+              <div className="text-xs font-bold text-pryce-cyan uppercase mb-2">Tier 2: Pryce Scale — Most Popular (6–25 Marketers)</div>
+              <h4 className="text-xl font-bold font-display text-white mb-3">Full-Funnel AI Marketing &amp; ERP</h4>
               <p className="text-xs text-slate-300 mb-6 leading-relaxed">
-                Our flagship model providing a dedicated multi-disciplinary team driving content, demand generation, brand, and social selling.
+                Full-funnel AI marketing, brand-locked collateral, live inventory &amp; product movement tracking, and omnichannel ShotoraAI care.
               </p>
               <ul className="space-y-2 text-xs text-slate-200 mb-6 font-medium">
-                <li>✓ Fractional CMO & Strategist</li>
-                <li>✓ Dedicated Growth Marketers (2)</li>
-                <li>✓ Content & Social Media Manager</li>
-                <li>✓ CRM & Attribution Engineer</li>
+                <li>✓ Up to 50,000 automated drip emails/mo</li>
+                <li>✓ Brand-locked E-Brochures &amp; QR E-Flyers</li>
+                <li>✓ Full AI Digital Marketing Engine &amp; ROI Optimizer</li>
+                <li>✓ AI Social Media across 5 channels + ShotoraAI</li>
               </ul>
               <button
                 onClick={onOpenEvaluation}
@@ -136,16 +136,16 @@ export const MarketingOutsourcingPage: React.FC<Props> = ({ onOpenEvaluation }) 
             </div>
 
             <div className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-200 shadow-soft">
-              <div className="text-xs font-bold text-pryce-blue uppercase mb-2">Tier 3: Enterprise Scale</div>
-              <h4 className="text-xl font-bold font-display text-pryce-navy mb-3">Multinational Expansion</h4>
+              <div className="text-xs font-bold text-pryce-blue uppercase mb-2">Tier 3: Pryce Enterprise (25+ Marketers)</div>
+              <h4 className="text-xl font-bold font-display text-pryce-navy mb-3">Unlimited Orchestration</h4>
               <p className="text-xs text-slate-600 mb-6 leading-relaxed">
-                Custom international campaign squads built for multi-language market entries and high-volume product rollouts.
+                High-volume omnichannel automation, multi-warehouse stock governance, and predictive multi-market AI orchestration.
               </p>
               <ul className="space-y-2 text-xs text-slate-700 mb-6 font-medium">
-                <li>✓ Multi-territory Strategy Director</li>
-                <li>✓ Localized Multilingual Copywriters</li>
-                <li>✓ Dedicated Performance Media Desk</li>
-                <li>✓ Real-Time Executive Dashboard</li>
+                <li>✓ Unlimited email sending + dedicated IP</li>
+                <li>✓ Interactive digital catalogs &amp; motion e-flyers</li>
+                <li>✓ Predictive multi-market AI Digital Engine</li>
+                <li>✓ Unlimited social handles + AI sentiment listening</li>
               </ul>
               <button
                 onClick={onOpenEvaluation}

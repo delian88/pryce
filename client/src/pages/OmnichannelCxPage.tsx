@@ -96,33 +96,33 @@ export const OmnichannelCxPage: React.FC<Props> = ({ onOpenEvaluation }) => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <h3 className="text-2xl sm:text-3xl font-black font-display text-pryce-navy mb-2">
-              Unified Multichannel Infrastructure
+              Integrated ShotoraAI Omnichannel Infrastructure
             </h3>
             <p className="text-sm text-slate-600">
-              Seamless synchronization across your existing helpdesk and CRM platforms.
+              Provisioned under your single Pryce subscription and synced directly into your CRM—no separate AI vendor contract required.
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-              <MessageSquare className="w-8 h-8 text-pryce-blue mx-auto mb-3" />
-              <div className="font-bold text-sm text-pryce-navy">Live Web & App Chat</div>
-              <div className="text-xs text-slate-500 mt-1">Real-time resolution</div>
-            </div>
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
               <Phone className="w-8 h-8 text-pryce-cyan mx-auto mb-3" />
-              <div className="font-bold text-sm text-pryce-navy">Inbound & Outbound Voice</div>
-              <div className="text-xs text-slate-500 mt-1">Trained multilingual agents</div>
-            </div>
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-              <Mail className="w-8 h-8 text-indigo-500 mx-auto mb-3" />
-              <div className="font-bold text-sm text-pryce-navy">Email & Ticket Queues</div>
-              <div className="text-xs text-slate-500 mt-1">Tier 1 & 2 technical desk</div>
+              <div className="font-bold text-sm text-pryce-navy">Dedicated Phone Number</div>
+              <div className="text-xs text-slate-500 mt-1">24/7 ShotoraAI Voice Agent</div>
             </div>
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
               <HeartHandshake className="w-8 h-8 text-emerald-500 mx-auto mb-3" />
-              <div className="font-bold text-sm text-pryce-navy">WhatsApp & Messaging</div>
-              <div className="text-xs text-slate-500 mt-1">High-trust direct channels</div>
+              <div className="font-bold text-sm text-pryce-navy">WhatsApp Business AI</div>
+              <div className="text-xs text-slate-500 mt-1">Auto-sends e-brochures &amp; quotes</div>
+            </div>
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+              <MessageSquare className="w-8 h-8 text-pryce-blue mx-auto mb-3" />
+              <div className="font-bold text-sm text-pryce-navy">Website AI Chat Widget</div>
+              <div className="text-xs text-slate-500 mt-1">&lt; 5 sec automated response</div>
+            </div>
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+              <Mail className="w-8 h-8 text-indigo-500 mx-auto mb-3" />
+              <div className="font-bold text-sm text-pryce-navy">Live Pryce CRM Sync</div>
+              <div className="text-xs text-slate-500 mt-1">Instant routing to human reps</div>
             </div>
           </div>
         </div>

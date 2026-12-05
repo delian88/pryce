@@ -4,7 +4,7 @@ import { Menu, X, ChevronDown, Phone, ArrowRight } from 'lucide-react';
 import { coreSolutions } from '../data/content';
 
 interface NavbarProps {
-  onOpenEvaluation: () => void;
+  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
@@ -21,7 +21,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close mobile menu on route change
   useEffect(() => {
     setMobileMenuOpen(false);
     setSolutionsDropdown(false);
@@ -35,10 +34,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
           <div className="flex items-center space-x-3 xl:space-x-6 min-w-0">
             <span className="flex items-center space-x-2 shrink-0">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>Global Multilingual Operations: Available 24/7</span>
+              <span>All-in-One MaaS Platform · Integrated 24/7 ShotoraAI Care</span>
             </span>
             <span className="text-slate-400 hidden xl:inline">|</span>
-            <span className="hidden xl:inline truncate">Agile Outsourcing & Revenue Acceleration</span>
+            <span className="hidden xl:inline truncate">KYM-Vetted Marketers · AI Marketing · Commercial ERP</span>
           </div>
           <div className="flex items-center space-x-4 xl:space-x-6 shrink-0 text-[11px] xl:text-xs">
             <a href="tel:+18005827923" className="flex items-center space-x-1.5 hover:text-pryce-cyan transition-colors whitespace-nowrap">
@@ -58,7 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
         className={`sticky top-0 z-50 transition-all duration-300 ${
           isScrolled
             ? 'bg-white/95 backdrop-blur-md shadow-soft py-3'
-            : 'bg-white py-5 border-b border-slate-100'
+            : 'bg-white py-4 sm:py-5 border-b border-slate-100'
         }`}
       >
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -82,8 +81,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
               </div>
             </Link>
 
-            {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center space-x-5 xl:space-x-8">
+            {/* Desktop Navigation Links (Part 2.5 Navigation Structure) */}
+            <nav className="hidden lg:flex items-center space-x-5 xl:space-x-7">
               <Link
                 to="/"
                 className={`text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${
@@ -109,13 +108,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                   }`}
                 >
                   <span>Solutions</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-pryce-blue transition-transform" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 transition-transform" />
                 </button>
 
                 {solutionsDropdown && (
-                  <div className="absolute top-full left-0 w-80 bg-white rounded-2xl shadow-card border border-slate-100 p-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className="absolute top-full left-0 w-96 bg-white rounded-2xl shadow-card border border-slate-100 p-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1 mb-1">
-                      Commercial & CX Offerings
+                      Core Solutions & ShotoraAI
                     </div>
                     {coreSolutions.map((solution) => (
                       <Link
@@ -123,12 +122,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                         to={solution.slug}
                         className="flex flex-col p-2.5 rounded-xl hover:bg-slate-50 transition-colors group"
                       >
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-bold text-slate-800 group-hover:text-pryce-blue transition-colors">
                             {solution.title}
                           </span>
                           {solution.badge && (
-                            <span className="text-[10px] font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                            <span className="text-[10px] font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full shrink-0">
                               {solution.badge}
                             </span>
                           )}
@@ -142,12 +141,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                 )}
               </div>
 
-              <a
-                href="/#why-partner"
-                className="text-xs xl:text-sm font-semibold text-slate-700 hover:text-pryce-blue transition-colors whitespace-nowrap"
+              <Link
+                to="/how-we-work"
+                className={`text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${
+                  location.pathname === '/how-we-work'
+                    ? 'text-pryce-blue font-bold'
+                    : 'text-slate-700 hover:text-pryce-blue'
+                }`}
               >
-                Why Pryce
-              </a>
+                How We Work
+              </Link>
+
+              <Link
+                to="/pricing"
+                className={`text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${
+                  location.pathname === '/pricing'
+                    ? 'text-pryce-blue font-bold'
+                    : 'text-slate-700 hover:text-pryce-blue'
+                }`}
+              >
+                Pricing & Plans
+              </Link>
 
               <Link
                 to="/about"
@@ -157,15 +171,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                     : 'text-slate-700 hover:text-pryce-blue'
                 }`}
               >
-                About Us
+                About Pryce
               </Link>
-
-              <a
-                href="/#insights"
-                className="text-xs xl:text-sm font-semibold text-slate-700 hover:text-pryce-blue transition-colors whitespace-nowrap"
-              >
-                Insights
-              </a>
 
               <Link
                 to="/contact"
@@ -175,27 +182,28 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                     : 'text-slate-700 hover:text-pryce-blue'
                 }`}
               >
-                Contact
+                Contact Us
               </Link>
             </nav>
 
-            {/* Desktop Action Buttons */}
+            {/* Desktop Action Button */}
             <div className="hidden lg:flex items-center shrink-0">
               <button
-                onClick={onOpenEvaluation}
+                onClick={() => onOpenEvaluation()}
                 className="inline-flex items-center space-x-2 text-xs xl:text-sm font-bold bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white px-4 xl:px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5 whitespace-nowrap shrink-0"
               >
-                <span>Get Free Evaluation</span>
+                <span>Start Your Subscription</span>
+                <ArrowRight className="w-3.5 h-3.5 text-pryce-cyan" />
               </button>
             </div>
 
             {/* Mobile hamburger button */}
             <div className="lg:hidden flex items-center space-x-1.5 sm:space-x-3 shrink-0">
               <button
-                onClick={onOpenEvaluation}
+                onClick={() => onOpenEvaluation()}
                 className="text-[11px] sm:text-xs font-bold bg-pryce-navy text-white px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg"
               >
-                Evaluation
+                Subscribe
               </button>
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -211,7 +219,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
         {/* Mobile Slide-down Drawer */}
         {mobileMenuOpen && (
           <div className="lg:hidden bg-white border-b border-slate-200 px-4 pt-3 pb-6 space-y-4 shadow-lg animate-in fade-in duration-200">
-            <div className="flex flex-col space-y-2">
+            <div className="flex flex-col space-y-1.5">
               <Link
                 to="/"
                 className="px-3 py-2 text-base font-semibold text-slate-800 rounded-lg hover:bg-slate-50"
@@ -219,10 +227,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                 Home
               </Link>
               <Link
-                to="/about"
+                to="/how-we-work"
                 className="px-3 py-2 text-base font-semibold text-slate-800 rounded-lg hover:bg-slate-50"
               >
-                About Us
+                How We Work
+              </Link>
+              <Link
+                to="/pricing"
+                className="px-3 py-2 text-base font-semibold text-slate-800 rounded-lg hover:bg-slate-50"
+              >
+                Pricing & Plans
               </Link>
 
               <div className="px-3 py-2">
@@ -242,13 +256,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                 </div>
               </div>
 
-              <a
-                href="/#why-partner"
-                onClick={() => setMobileMenuOpen(false)}
+              <Link
+                to="/about"
                 className="px-3 py-2 text-base font-semibold text-slate-800 rounded-lg hover:bg-slate-50"
               >
-                Why Partner With Pryce
-              </a>
+                About Pryce
+              </Link>
 
               <Link
                 to="/contact"
@@ -266,7 +279,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                 }}
                 className="w-full flex items-center justify-center space-x-2 text-sm font-bold bg-pryce-navy text-white px-5 py-3 rounded-xl shadow-md"
               >
-                <span>Get a Free Evaluation</span>
+                <span>Start Your Subscription</span>
+                <ArrowRight className="w-4 h-4 text-pryce-cyan" />
               </button>
             </div>
           </div>

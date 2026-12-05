@@ -1,25 +1,44 @@
-import React, { useState } from 'react';
-import { X, CheckCircle2, Send, Building, Mail, User, Target } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, CheckCircle2, Send, Building, Mail, User, Layers, Users } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 interface EvaluationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  defaultTier?: string;
+  defaultBillingCycle?: 'monthly' | 'annual';
 }
 
-export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClose }) => {
+export const EvaluationModal: React.FC<EvaluationModalProps> = ({
+  isOpen,
+  onClose,
+  defaultTier = 'Pryce Scale (6–25 Marketers)',
+  defaultBillingCycle = 'monthly'
+}) => {
   const [formData, setFormData] = useState({
     fullName: '',
     workEmail: '',
     companyName: '',
-    teamSize: '11-50',
-    primaryFocus: 'Marketing-Led Growth' as const,
+    subscriptionTier: defaultTier,
+    billingCycle: defaultBillingCycle,
+    marketerCount: '6-15',
+    primaryFocus: 'All-in-One Subscription Platform',
     notes: ''
   });
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submissionId, setSubmissionId] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setFormData((prev) => ({
+        ...prev,
+        subscriptionTier: defaultTier || prev.subscriptionTier,
+        billingCycle: defaultBillingCycle || prev.billingCycle
+      }));
+    }
+  }, [isOpen, defaultTier, defaultBillingCycle]);
 
   if (!isOpen) return null;
 
@@ -29,7 +48,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
     setErrorMsg('');
 
     try {
-      const res = await fetch('/api/evaluation', {
+      const res = await fetch('/api/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
@@ -50,7 +69,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
         setErrorMsg(data.errors?.formErrors?.[0] || data.message || 'Please check your inputs.');
       }
     } catch {
-      setErrorMsg('Failed to connect to evaluation engine. Please try again.');
+      setErrorMsg('Failed to connect to Pryce subscription desk. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -62,8 +81,10 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
       fullName: '',
       workEmail: '',
       companyName: '',
-      teamSize: '11-50',
-      primaryFocus: 'Marketing-Led Growth',
+      subscriptionTier: defaultTier,
+      billingCycle: defaultBillingCycle,
+      marketerCount: '6-15',
+      primaryFocus: 'All-in-One Subscription Platform',
       notes: ''
     });
     onClose();
@@ -71,7 +92,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-pryce-deep/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-      <div className="relative bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-4">
         {/* Header gradient banner */}
         <div className="bg-gradient-to-r from-pryce-navy via-pryce-blue to-pryce-cyan px-4 sm:px-6 py-5 sm:py-6 text-white relative">
           <button
@@ -82,26 +103,27 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
             <X className="w-5 h-5" />
           </button>
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-semibold mb-2">
-            <span>Complimentary Assessment</span>
+            <span>Commercial Subscription Onboarding</span>
           </div>
           <h3 className="text-xl sm:text-2xl font-bold font-display text-white pr-8">
-            Get a Free Commercial & CX Evaluation
+            Start Your Pryce Subscription
           </h3>
           <p className="text-xs text-white/85 mt-1 leading-relaxed">
-            Discover conversion bottlenecks, sales cadence opportunities, and custom squad sizing tailored to your revenue targets.
+            Receive a tailored B2B Subscription Proposal covering KYM-vetted marketers, AI marketing tools, ERP/inventory modules, and integrated ShotoraAI channels.
           </p>
         </div>
 
         {submitted ? (
-          <div className="p-8 text-center space-y-4">
+          <div className="p-6 sm:p-8 text-center space-y-4">
             <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
               <CheckCircle2 className="w-9 h-9" />
             </div>
             <h4 className="text-xl font-bold font-display text-pryce-navy">
-              Evaluation Request Received!
+              Subscription Request Received!
             </h4>
             <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-              Thank you for trusting Pryce. Our commercial director and operations lead are analyzing your profile and will deliver your custom blueprint to{' '}
+              Thank you for choosing Pryce Intercontinental Services Ltd. Our commercial director is preparing your custom{' '}
+              <span className="font-semibold text-pryce-navy">{formData.subscriptionTier}</span> proposal and will reach out to{' '}
               <span className="font-semibold text-pryce-navy">{formData.workEmail}</span> within 24 hours.
             </p>
             {submissionId && (
@@ -138,7 +160,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
                     required
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                    placeholder="e.g. Marcus Vance"
+                    placeholder="e.g. Adebayo Adeyemi"
                     className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-pryce-blue"
                   />
                 </div>
@@ -155,7 +177,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
                     required
                     value={formData.workEmail}
                     onChange={(e) => setFormData({ ...formData, workEmail: e.target.value })}
-                    placeholder="marcus@company.com"
+                    placeholder="you@company.com"
                     className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-pryce-blue"
                   />
                 </div>
@@ -174,7 +196,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
                     required
                     value={formData.companyName}
                     onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
-                    placeholder="Acme Enterprise Ltd"
+                    placeholder="Your Company Ltd"
                     className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-pryce-blue"
                   />
                 </div>
@@ -182,50 +204,69 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Current Team Size
+                  Estimated Vetted Marketers
+                </label>
+                <div className="relative">
+                  <Users className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <select
+                    value={formData.marketerCount}
+                    onChange={(e) => setFormData({ ...formData, marketerCount: e.target.value })}
+                    className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-pryce-blue bg-white"
+                  >
+                    <option value="1-5">1 – 5 Marketers (Growth)</option>
+                    <option value="6-15">6 – 15 Marketers (Scale)</option>
+                    <option value="16-25">16 – 25 Marketers (Scale)</option>
+                    <option value="25+">25+ Marketers (Enterprise)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Subscription Tier *
+                </label>
+                <div className="relative">
+                  <Layers className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <select
+                    value={formData.subscriptionTier}
+                    onChange={(e) => setFormData({ ...formData, subscriptionTier: e.target.value })}
+                    className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-pryce-blue bg-white"
+                  >
+                    <option value="Pryce Growth (1–5 Marketers)">Pryce Growth (1–5 Marketers)</option>
+                    <option value="Pryce Scale (6–25 Marketers)">Pryce Scale (6–25 Marketers)</option>
+                    <option value="Pryce Enterprise (25+ Marketers)">Pryce Enterprise (25+ Marketers)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Billing Preference
                 </label>
                 <select
-                  value={formData.teamSize}
-                  onChange={(e) => setFormData({ ...formData, teamSize: e.target.value })}
+                  value={formData.billingCycle}
+                  onChange={(e) =>
+                    setFormData({ ...formData, billingCycle: e.target.value as 'monthly' | 'annual' })
+                  }
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-pryce-blue bg-white"
                 >
-                  <option value="1-10">1 - 10 employees</option>
-                  <option value="11-50">11 - 50 employees</option>
-                  <option value="51-200">51 - 200 employees</option>
-                  <option value="200+">200+ enterprise</option>
+                  <option value="monthly">Monthly Billing</option>
+                  <option value="annual">Annual Billing (Save up to 15%)</option>
                 </select>
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Primary Operational Focus *
-              </label>
-              <div className="relative">
-                <Target className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                <select
-                  value={formData.primaryFocus}
-                  onChange={(e) => setFormData({ ...formData, primaryFocus: e.target.value as any })}
-                  className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-pryce-blue bg-white"
-                >
-                  <option value="Marketing-Led Growth">Marketing-Led Growth (Demand & Acquisition)</option>
-                  <option value="Commercial Precision & Sales Reps">Commercial Precision & Sales Reps / BDRs</option>
-                  <option value="Omnichannel CX & Retention">Omnichannel CX & Retention (Multilingual)</option>
-                  <option value="Commercial & CX Consulting">Commercial & CX Consulting (Funnel Audit)</option>
-                  <option value="Integrated B2B & B2C Sales">Integrated B2B & B2C Inside Sales</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Specific Goals or Current Bottlenecks (Optional)
+                Goals, Territories & Add-On Requirements (Optional)
               </label>
               <textarea
                 rows={3}
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                placeholder="E.g., Expanding into European markets, need 4 multilingual BDRs, or reducing customer churn across WhatsApp and Voice..."
+                placeholder="E.g., Need 10 KYM-vetted field marketers, live warehouse stock & product movement tracking, and ShotoraAI Phone + WhatsApp setup..."
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-pryce-blue"
               ></textarea>
             </div>
@@ -248,7 +289,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({ isOpen, onClos
                 ) : (
                   <>
                     <Send className="w-4 h-4" />
-                    <span>Submit Evaluation Request</span>
+                    <span>Request Subscription Proposal</span>
                   </>
                 )}
               </button>

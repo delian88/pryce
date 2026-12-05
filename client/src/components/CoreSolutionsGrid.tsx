@@ -34,30 +34,36 @@ export const CoreSolutionsGrid: React.FC = () => {
         {/* 5 Cards Grid: Top 2 large cards, bottom 3 balanced cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 xl:gap-8">
           
-          {/* Card 1: Marketing Outsourcing (Flagship Offering) */}
-          {coreSolutions.map((item, idx) => {
-            const isFlagship = item.badge === 'Flagship Offering';
+          {/* Card 1: Top Solution / Core Focal Point highlighted */}
+          {coreSolutions.map((item) => {
+            const isHighlighted = item.badge === 'Top Solution';
             return (
               <div
                 key={item.id}
                 className={`relative rounded-3xl p-5 sm:p-8 transition-all duration-300 flex flex-col justify-between ${
-                  isFlagship
+                  isHighlighted
                     ? 'bg-gradient-to-br from-pryce-navy via-pryce-dark to-[#131640] text-white shadow-card hover:shadow-2xl md:col-span-2 lg:col-span-1 border border-blue-400/30'
                     : 'bg-white text-slate-800 shadow-soft hover:shadow-card border border-slate-200/80 hover:border-pryce-blue/40'
                 }`}
               >
                 <div>
-                  <div className="flex items-start justify-between mb-6">
+                  <div className="flex items-start justify-between gap-2 mb-6">
                     <div
-                      className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-md ${
-                        isFlagship ? 'bg-pryce-blue' : 'bg-pryce-navy'
+                      className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-md shrink-0 ${
+                        isHighlighted ? 'bg-pryce-blue' : 'bg-pryce-navy'
                       }`}
                     >
                       {iconMap[item.iconName]}
                     </div>
 
                     {item.badge && (
-                      <span className="inline-flex items-center text-xs font-bold px-3 py-1 rounded-full bg-cyan-400/20 text-cyan-300 border border-cyan-400/40">
+                      <span
+                        className={`inline-flex items-center text-xs font-bold px-3 py-1 rounded-full ${
+                          isHighlighted
+                            ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/40'
+                            : 'bg-blue-50 text-pryce-blue border border-blue-200'
+                        }`}
+                      >
                         {item.badge}
                       </span>
                     )}
@@ -65,7 +71,7 @@ export const CoreSolutionsGrid: React.FC = () => {
 
                   <h3
                     className={`text-2xl font-bold font-display mb-3 ${
-                      isFlagship ? 'text-white' : 'text-pryce-navy'
+                      isHighlighted ? 'text-white' : 'text-pryce-navy'
                     }`}
                   >
                     {item.title}
@@ -73,7 +79,7 @@ export const CoreSolutionsGrid: React.FC = () => {
 
                   <p
                     className={`text-sm leading-relaxed mb-6 ${
-                      isFlagship ? 'text-slate-200' : 'text-slate-600'
+                      isHighlighted ? 'text-slate-200' : 'text-slate-600'
                     }`}
                   >
                     {item.summary}
@@ -86,12 +92,12 @@ export const CoreSolutionsGrid: React.FC = () => {
                         <div key={i} className="flex items-center space-x-2 text-xs">
                           <div
                             className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
-                              isFlagship ? 'bg-cyan-400/20 text-cyan-300' : 'bg-blue-100 text-pryce-blue'
+                              isHighlighted ? 'bg-cyan-400/20 text-cyan-300' : 'bg-blue-100 text-pryce-blue'
                             }`}
                           >
                             <Check className="w-2.5 h-2.5" />
                           </div>
-                          <span className={isFlagship ? 'text-slate-200' : 'text-slate-700 font-medium'}>
+                          <span className={isHighlighted ? 'text-slate-200' : 'text-slate-700 font-medium'}>
                             {deliv}
                           </span>
                         </div>
@@ -104,7 +110,7 @@ export const CoreSolutionsGrid: React.FC = () => {
                   <Link
                     to={item.slug}
                     className={`inline-flex items-center space-x-2 text-sm font-bold transition-all group ${
-                      isFlagship
+                      isHighlighted
                         ? 'text-cyan-300 hover:text-white'
                         : 'text-pryce-navy hover:text-pryce-blue'
                     }`}

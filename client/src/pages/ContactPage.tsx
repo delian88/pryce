@@ -11,20 +11,20 @@ export const ContactPage: React.FC = () => {
 
   const faqs = [
     {
-      q: 'How fast can Pryce deploy a dedicated marketing or BDR squad?',
-      a: 'Depending on language requirements and vertical specialization, our dedicated squads are typically recruited, trained on your playbooks, and integrated into your CRM within 10 to 14 business days.'
+      q: 'How fast can Pryce recruit, KYM-verify, and deploy a marketer cohort?',
+      a: 'Our standard implementation timeline is 7 to 10 business days: Days 1–2 workspace & ShotoraAI provisioning, Days 3–5 recruitment & KYM background/guarantor checks with QR Digital IDs, Days 6–8 brand/product & CRM training, and Days 9–10 live market launch.'
     },
     {
-      q: 'How does Pryce ensure brand alignment and communication quality?',
-      a: 'We implement rigorous QA scoring, daily call calibrations, and dedicated Team Leads who report directly to your internal commercial managers. Our agents represent your brand exclusively and use your company email domain and internal communication tools.'
+      q: 'What does KYM (Know Your Marketer) verification include?',
+      a: 'Every marketer undergoes government-issued ID validation, physical address confirmation, verified guarantor documentation, employment history & reference screening, mandatory digital NDA execution, and receives a scannable QR Digital Marketer ID linked to a live verification portal.'
     },
     {
-      q: 'What languages does your multilingual contact center support?',
-      a: 'Our operational hubs support over 28 languages, with native proficiency in English, Spanish, French, German, Italian, Portuguese, and key regional European dialects.'
+      q: 'Do we need a separate account or contract with ShotoraAI?',
+      a: 'No. ShotoraAI is natively integrated into your Pryce subscription. Pryce provisions your dedicated Business Phone Number, WhatsApp Business channel, and Website AI Chat widget, trains it on your brand knowledge base, and syncs leads directly into your CRM.'
     },
     {
-      q: 'Can we scale our team size up or down seasonally?',
-      a: 'Yes. Agile commercial scaling is one of our primary core advantages. We allow organizations to expand squads for product launches or seasonal peaks and scale back without incurring severance costs or employment liability.'
+      q: 'How do Stock & Inventory, Product Movement, and Commission Payouts work together?',
+      a: 'Field and inside marketers log every customer order, dispatch, sample, and return inside Pryce’s ERP modules. Once sales are verified in the Sales Performance Report, Pryce automatically calculates commissions and disburses payouts directly to marketers’ integrated bank accounts within 48 business hours.'
     }
   ];
 

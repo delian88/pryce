@@ -61,12 +61,12 @@ export const Footer: React.FC = () => {
             </Link>
 
             <p className="text-sm text-slate-400 leading-relaxed pr-6">
-              Pryce Intercontinental Services Ltd (Pryce) is an agile outsourcing and customer experience partner built for modern enterprises. We help ambitious organizations streamline operations, reduce overhead, and accelerate revenue through dedicated multilingual teams and data-driven workflows.
+              {siteMetadata.footerTagline}
             </p>
 
             <div className="pt-2 flex items-center space-x-3 text-xs text-slate-400">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>ISO & SOC-2 Aligned Quality & Data Security Standards</span>
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>KYM Verified Talent · 99.5% Platform Uptime · NDPA Data Protection Aligned</span>
             </div>
           </div>
 
@@ -98,28 +98,28 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2.5 text-sm text-slate-400">
               <li>
+                <Link to="/how-we-work" className="hover:text-pryce-cyan transition-colors">
+                  How We Work
+                </Link>
+              </li>
+              <li>
+                <Link to="/pricing" className="hover:text-pryce-cyan transition-colors">
+                  Pricing & Subscription Plans
+                </Link>
+              </li>
+              <li>
                 <Link to="/about" className="hover:text-pryce-cyan transition-colors">
                   About Pryce
                 </Link>
               </li>
               <li>
-                <a href="/#why-partner" className="hover:text-pryce-cyan transition-colors">
-                  Why Partner With Us
-                </a>
-              </li>
-              <li>
-                <a href="/#insights" className="hover:text-pryce-cyan transition-colors">
-                  Strategic Insights & Blog
+                <a href="/#subscription-pillars" className="hover:text-pryce-cyan transition-colors">
+                  6 Core Subscription Pillars
                 </a>
               </li>
               <li>
                 <Link to="/contact" className="hover:text-pryce-cyan transition-colors">
                   Contact & Locations
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="hover:text-pryce-cyan transition-colors">
-                  Careers & BDR Talent
                 </Link>
               </li>
             </ul>

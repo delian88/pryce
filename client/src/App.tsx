@@ -4,6 +4,8 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { EvaluationModal } from './components/EvaluationModal';
 import { Home } from './pages/Home';
+import { HowWeWorkPage } from './pages/HowWeWorkPage';
+import { PricingPage } from './pages/PricingPage';
 import { MarketingOutsourcingPage } from './pages/MarketingOutsourcingPage';
 import { SalesRepOutsourcingPage } from './pages/SalesRepOutsourcingPage';
 import { OmnichannelCxPage } from './pages/OmnichannelCxPage';
@@ -22,29 +24,45 @@ function ScrollToTop() {
 
 export function App() {
   const [isEvaluationOpen, setIsEvaluationOpen] = useState(false);
+  const [modalPreset, setModalPreset] = useState<{
+    tier?: string;
+    billingCycle?: 'monthly' | 'annual';
+  }>({});
+
+  const handleOpenEvaluation = (preset?: {
+    tier?: string;
+    billingCycle?: 'monthly' | 'annual';
+  }) => {
+    setModalPreset(preset || {});
+    setIsEvaluationOpen(true);
+  };
 
   return (
     <BrowserRouter>
       <ScrollToTop />
       <div className="min-h-screen flex flex-col bg-white text-slate-800">
-        <Navbar onOpenEvaluation={() => setIsEvaluationOpen(true)} />
+        <Navbar onOpenEvaluation={handleOpenEvaluation} />
         <main className="flex-grow">
           <Routes>
-            <Route path="/" element={<Home onOpenEvaluation={() => setIsEvaluationOpen(true)} />} />
-            <Route path="/services/marketing-outsourcing" element={<MarketingOutsourcingPage onOpenEvaluation={() => setIsEvaluationOpen(true)} />} />
-            <Route path="/services/sales-rep-outsourcing" element={<SalesRepOutsourcingPage onOpenEvaluation={() => setIsEvaluationOpen(true)} />} />
-            <Route path="/services/omnichannel-cx" element={<OmnichannelCxPage onOpenEvaluation={() => setIsEvaluationOpen(true)} />} />
-            <Route path="/services/commercial-consulting" element={<ConsultingPage onOpenEvaluation={() => setIsEvaluationOpen(true)} />} />
-            <Route path="/services/integrated-sales" element={<IntegratedSalesPage onOpenEvaluation={() => setIsEvaluationOpen(true)} />} />
-            <Route path="/about" element={<AboutPage onOpenEvaluation={() => setIsEvaluationOpen(true)} />} />
+            <Route path="/" element={<Home onOpenEvaluation={handleOpenEvaluation} />} />
+            <Route path="/how-we-work" element={<HowWeWorkPage onOpenEvaluation={handleOpenEvaluation} />} />
+            <Route path="/pricing" element={<PricingPage onOpenEvaluation={handleOpenEvaluation} />} />
+            <Route path="/services/marketing-outsourcing" element={<MarketingOutsourcingPage onOpenEvaluation={handleOpenEvaluation} />} />
+            <Route path="/services/sales-rep-outsourcing" element={<SalesRepOutsourcingPage onOpenEvaluation={handleOpenEvaluation} />} />
+            <Route path="/services/omnichannel-cx" element={<OmnichannelCxPage onOpenEvaluation={handleOpenEvaluation} />} />
+            <Route path="/services/commercial-consulting" element={<ConsultingPage onOpenEvaluation={handleOpenEvaluation} />} />
+            <Route path="/services/integrated-sales" element={<IntegratedSalesPage onOpenEvaluation={handleOpenEvaluation} />} />
+            <Route path="/about" element={<AboutPage onOpenEvaluation={handleOpenEvaluation} />} />
             <Route path="/contact" element={<ContactPage />} />
-            <Route path="*" element={<Home onOpenEvaluation={() => setIsEvaluationOpen(true)} />} />
+            <Route path="*" element={<Home onOpenEvaluation={handleOpenEvaluation} />} />
           </Routes>
         </main>
         <Footer />
         <EvaluationModal
           isOpen={isEvaluationOpen}
           onClose={() => setIsEvaluationOpen(false)}
+          defaultTier={modalPreset.tier}
+          defaultBillingCycle={modalPreset.billingCycle}
         />
       </div>
     </BrowserRouter>
