@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+server/data
+.git
+.gitignore
+**/.env
+**/.env.*
+**/*.log
+.vscode
+.idea
+.DS_Store
+README.md
+Dockerfile
+.dockerignore

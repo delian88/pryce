@@ -18,8 +18,10 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// Persistent submissions file path
-const DATA_DIR = path.join(__dirname, '../data');
+// Persistent submissions file path (override with DATA_DIR, e.g. a mounted volume)
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(__dirname, '../data');
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
@@ -197,6 +199,19 @@ app.get('/api/submissions', (req: Request, res: Response) => {
     res.json({ success: true, count: 0, data: [] });
   }
 });
+
+// Serve the built client (production / Docker). Override location with CLIENT_DIST_DIR.
+const CLIENT_DIST_DIR = process.env.CLIENT_DIST_DIR
+  ? path.resolve(process.env.CLIENT_DIST_DIR)
+  : path.join(__dirname, '../../client/dist');
+if (fs.existsSync(path.join(CLIENT_DIST_DIR, 'index.html'))) {
+  app.use(express.static(CLIENT_DIST_DIR, { index: false }));
+  // SPA fallback: any non-API GET returns index.html so client-side routes work
+  app.get(/^(?!\/api(\/|$)).*/, (req: Request, res: Response) => {
+    res.sendFile(path.join(CLIENT_DIST_DIR, 'index.html'));
+  });
+  console.log(`[Pryce Backend API] Serving client from ${CLIENT_DIST_DIR}`);
+}
 
 app.listen(PORT, () => {
   console.log(`[Pryce Backend API] Running on http://localhost:${PORT}`);

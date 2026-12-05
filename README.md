@@ -92,6 +92,25 @@ cd ../server
 npm run build
 ```
 
+### 4. Docker (single container)
+The Dockerfile builds the client and server, and runs one Express process. That process serves the website and `/api/*` on the same port.
+
+```bash
+docker build -t pryce-web .
+docker run -d -p 5000:5000 -v pryce-data:/app/server/data --name pryce-web pryce-web
+```
+
+Open **`http://localhost:5000`**. Health check: `GET /api/health`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `5000` | Port the server listens on (site + API) |
+| `DATA_DIR` | `/app/server/data` | Where `submissions.json` is persisted (mount a volume) |
+| `CLIENT_DIST_DIR` | `/app/client/dist` | Built client served as static files |
+| `NODE_ENV` | `production` | Node environment |
+
+None of these must be set. See `.env.example`.
+
 ---
 
 ## 📡 Backend API Endpoints
