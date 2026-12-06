@@ -3,6 +3,14 @@ name: Run DB migrations
 on:
   push:
     branches: [main]
+    # Only run when something that affects the migration changes
+    paths:
+      - server/sql/**
+      - server/src/migrate.ts
+      - server/src/db.ts
+      - server/package.json
+      - server/package-lock.json
+      - .github/workflows/run-db-migrations.yml
   workflow_dispatch:
     inputs:
       environment:
