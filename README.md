@@ -108,6 +108,7 @@ Open **`http://localhost:5000`**. Health check: `GET /api/health`.
 | `DATA_DIR` | `/app/server/data` | Where `submissions.json` is persisted (mount a volume) |
 | `CLIENT_DIST_DIR` | `/app/client/dist` | Built client served as static files |
 | `NODE_ENV` | `production` | Node environment |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` also logs static asset requests |
 
 None of these must be set. See `.env.example`.
 

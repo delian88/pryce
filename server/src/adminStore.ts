@@ -3,6 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { getPool, isPostgresActive } from './db.js';
 import { hashPassword, verifyPassword } from './auth.js';
+import { createLogger, describeError, maskEmail } from './logger.js';
+
+const log = createLogger('AdminStore');
 
 const AUTH_SECRET = process.env.AUTH_SECRET || 'pryce-maas-platform-jwt-secret-key-2026';
 
@@ -231,18 +234,54 @@ export class AdminStore {
     const adminName = process.env.ADMIN_NAME || 'Pryce Super Admin';
     const nowIso = new Date().toISOString();
 
+    log.info(`Bootstrapping defaults (storage: ${isPostgresActive() ? 'PostgreSQL' : 'JSON files at ' + path.dirname(this.adminFile)})`, {
+      adminEmail: maskEmail(adminEmail),
+      ADMIN_EMAIL: process.env.ADMIN_EMAIL ? 'set' : 'unset (using default)',
+      ADMIN_PASSWORD: process.env.ADMIN_PASSWORD ? 'set' : 'unset (using default)',
+      ADMIN_NAME: process.env.ADMIN_NAME ? 'set' : 'unset (using default)'
+    });
+    if (!process.env.ADMIN_PASSWORD) {
+      log.warn('ADMIN_PASSWORD is not set; the default password from the source code will be used for a newly created admin.');
+    }
+
     if (isPostgresActive()) {
       const pool = getPool()!;
-      const adminRes = await pool.query('SELECT id FROM admin_users WHERE email = $1', [adminEmail]);
-      if (adminRes.rows.length === 0) {
-        await pool.query(
-          `INSERT INTO admin_users (id, name, email, role, password_hash, created_at)
-           VALUES ($1, $2, $3, 'super_admin', $4, $5)`,
-          [`adm_root`, adminName, adminEmail, hashPassword(adminPassword), nowIso]
-        );
+      try {
+        const adminRes = await pool.query('SELECT id, email, created_at FROM admin_users WHERE email = $1', [adminEmail]);
+        if (adminRes.rows.length === 0) {
+          const rootRes = await pool.query('SELECT email FROM admin_users WHERE id = $1', ['adm_root']);
+          if (rootRes.rows.length > 0) {
+            log.error(
+              `Cannot create admin ${maskEmail(adminEmail)}: an admin with id 'adm_root' already exists for ${maskEmail(rootRes.rows[0].email)}. ` +
+                'ADMIN_EMAIL changed after the first startup; log in with the original email or update the admin_users row.'
+            );
+          } else {
+            await pool.query(
+              `INSERT INTO admin_users (id, name, email, role, password_hash, created_at)
+               VALUES ($1, $2, $3, 'super_admin', $4, $5)`,
+              [`adm_root`, adminName, adminEmail, hashPassword(adminPassword), nowIso]
+            );
+            log.info(`Created super admin ${maskEmail(adminEmail)} in admin_users`);
+          }
+        } else {
+          log.info(
+            `Super admin ${maskEmail(adminEmail)} already exists (id ${adminRes.rows[0].id}, created ${new Date(adminRes.rows[0].created_at).toISOString()}); ` +
+              'password NOT updated from ADMIN_PASSWORD.'
+          );
+        }
+        const count = await pool.query('SELECT COUNT(*)::int AS cnt FROM admin_users');
+        log.debug(`admin_users row count: ${count.rows[0].cnt}`);
+      } catch (err) {
+        log.error('Failed to bootstrap super admin in PostgreSQL', describeError(err));
+        throw err;
       }
 
       const pkgRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM subscription_packages');
+      log.info(
+        (pkgRes.rows[0]?.cnt || 0) === 0
+          ? `Seeding ${DEFAULT_PACKAGES.length} default subscription packages`
+          : `subscription_packages already has ${pkgRes.rows[0].cnt} rows; not seeding`
+      );
       if ((pkgRes.rows[0]?.cnt || 0) === 0) {
         for (const p of DEFAULT_PACKAGES) {
           await pool.query(
@@ -270,6 +309,7 @@ export class AdminStore {
       }
 
       const setRes = await pool.query('SELECT key FROM site_settings WHERE key = $1', ['main']);
+      log.info(setRes.rows.length === 0 ? 'Seeding default site settings' : 'Site settings already present; not seeding');
       if (setRes.rows.length === 0) {
         await pool.query(
           'INSERT INTO site_settings (key, value, updated_at) VALUES ($1, $2, $3)',
@@ -281,6 +321,11 @@ export class AdminStore {
 
     // JSON fallback bootstrap
     const admins = this.readJson<AdminUserRecord[]>(this.adminFile, []);
+    if (admins.some((a) => a.email === adminEmail)) {
+      log.info(`Super admin ${maskEmail(adminEmail)} already exists in ${this.adminFile}; password NOT updated from ADMIN_PASSWORD.`);
+    } else {
+      log.warn(`Creating super admin ${maskEmail(adminEmail)} in JSON file ${this.adminFile} (not PostgreSQL)`);
+    }
     if (!admins.some((a) => a.email === adminEmail)) {
       admins.push({
         id: 'adm_root',
@@ -318,9 +363,15 @@ export class AdminStore {
     if (isPostgresActive()) {
       const pool = getPool()!;
       const res = await pool.query('SELECT * FROM admin_users WHERE email = $1 LIMIT 1', [normalized]);
-      if (res.rows.length === 0) return null;
+      if (res.rows.length === 0) {
+        log.warn(`Admin login failed: no admin_users row for ${maskEmail(normalized)} (PostgreSQL)`);
+        return null;
+      }
       const r = res.rows[0];
-      if (!verifyPassword(password, r.password_hash)) return null;
+      if (!verifyPassword(password, r.password_hash)) {
+        log.warn(`Admin login failed: wrong password for ${maskEmail(normalized)} (PostgreSQL)`);
+        return null;
+      }
       await pool.query('UPDATE admin_users SET last_login_at = $2 WHERE id = $1', [r.id, nowIso]);
       return {
         id: r.id,
@@ -335,7 +386,14 @@ export class AdminStore {
 
     const admins = this.readJson<AdminUserRecord[]>(this.adminFile, []);
     const idx = admins.findIndex((a) => a.email === normalized);
-    if (idx === -1 || !verifyPassword(password, admins[idx].passwordHash)) return null;
+    if (idx === -1) {
+      log.warn(`Admin login failed: no admin for ${maskEmail(normalized)} in ${this.adminFile} (JSON storage)`);
+      return null;
+    }
+    if (!verifyPassword(password, admins[idx].passwordHash)) {
+      log.warn(`Admin login failed: wrong password for ${maskEmail(normalized)} (JSON storage)`);
+      return null;
+    }
     admins[idx].lastLoginAt = nowIso;
     this.writeJson(this.adminFile, admins);
     return admins[idx];
