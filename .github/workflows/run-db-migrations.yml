@@ -1,13 +1,24 @@
-name: Database migrations
+name: Run DB migrations
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options:
+          - production
+        default: production
 
-# Never run two migrations against the same database at once
+env:
+  # Pushes have no inputs, so they fall back to the default environment
+  TARGET_ENVIRONMENT: ${{ inputs.environment || 'production' }}
+
+# Never run two migrations against the same environment at once
 concurrency:
-  group: db-migrations
+  group: db-migrations-${{ inputs.environment || 'production' }}
   cancel-in-progress: false
 
 permissions:
@@ -15,9 +26,9 @@ permissions:
 
 jobs:
   migrate:
-    name: Apply schema to PostgreSQL
+    name: Migrate (${{ inputs.environment || 'production' }})
     runs-on: ubuntu-latest
-    environment: production
+    environment: ${{ inputs.environment || 'production' }}
     timeout-minutes: 10
     defaults:
       run:
@@ -40,7 +51,8 @@ jobs:
           DATABASE_SSL: ${{ vars.DATABASE_SSL }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::DATABASE_URL secret is not set for the production environment"
+            echo "::error::DATABASE_URL secret is not set for the '$TARGET_ENVIRONMENT' environment"
             exit 1
           fi
+          echo "Running migrations against '$TARGET_ENVIRONMENT'"
           npm run migrate
