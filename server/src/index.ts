@@ -827,12 +827,17 @@ function cleanRecordData(input: unknown, kind?: RecordKind): Record<string, any>
   const out: Record<string, any> = {};
   const isCollateral = kind === 'collateral';
   const isSocialPost = kind === 'social_post';
+  const isAiContent = kind === 'ai_content';
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(key)) continue;
     if (typeof value === 'string') {
       const limit =
-        (isCollateral && ['logoUrl', 'bgImage'].includes(key)) || (isSocialPost && key === 'videoUrl')
+        (isCollateral && ['logoUrl', 'bgImage'].includes(key)) ||
+        (isSocialPost && key === 'videoUrl') ||
+        (isAiContent && key === 'imageUrl')
           ? 1_200_000
+          : isAiContent && key === 'output'
+          ? 20_000
           : 2000;
       out[key] = value.slice(0, limit);
     } else if (typeof value === 'number' || typeof value === 'boolean') {
@@ -1207,6 +1212,181 @@ app.post('/api/tenant/email-campaigns/send', requireAuth, requirePermission('Man
   } catch (err) {
     console.error('[TenantEmailCampaign] Error:', err);
     res.status(500).json({ success: false, message: 'Failed to send email campaign.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// AI Content Creation Studio (Pollinations AI — Text & Image + Brand Voice)
+// ---------------------------------------------------------------------------
+app.post('/api/tenant/ai/generate', requireAuth, requirePermission('Manage campaigns'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const access = computeAccessState(req.company!);
+    if (!access.unlockedModules.includes('marketing-tools')) {
+      res.status(403).json({ success: false, message: 'Subscribe to unlock the AI Content Creation Studio.' });
+      return;
+    }
+
+    const {
+      tool = 'social-post',
+      prompt = '',
+      platform = 'Instagram',
+      tone = 'Professional & Persuasive',
+      targetLanguage = 'French',
+      repurposeFormat = 'LinkedIn Post',
+      preserveBrandVoice = true,
+      audience = ''
+    } = req.body || {};
+
+    const cleanPrompt = String(prompt || '').trim();
+    if (!cleanPrompt) {
+      res.status(400).json({ success: false, message: 'Please provide a topic, product, or draft text.' });
+      return;
+    }
+
+    const profile = await tenantStore.getProfile(req.company!.id);
+    const brandName = profile.tradingName || req.company!.companyName;
+    const brandBlock = preserveBrandVoice
+      ? [
+          `Brand Name: ${brandName}`,
+          profile.industry ? `Industry: ${profile.industry}` : '',
+          profile.brand?.tagline ? `Brand Tagline: ${profile.brand.tagline}` : '',
+          profile.brand?.toneOfVoice ? `Brand Voice: ${profile.brand.toneOfVoice}` : '',
+          profile.brand?.guidelines ? `Brand Guidelines: ${profile.brand.guidelines}` : ''
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : `Brand Name: ${brandName}`;
+
+    const toolInstructions: Record<string, string> = {
+      'social-post': `Write an engaging, ready-to-publish ${platform} social media post with a strong hook, value points, clear CTA, and 5-8 relevant hashtags.`,
+      caption: `Write 3 high-converting ${platform} caption variations (Short, Storytelling, and Direct CTA) with emojis and hashtags.`,
+      copywriter: `Write persuasive marketing copy with a compelling headline, subheadline, key benefits, and a strong call-to-action.`,
+      hashtags: `Generate 25 strategic hashtags grouped into: High-Reach (10), Niche Industry (10), and Branded/Campaign (5) for ${platform}.`,
+      'product-description': `Write a conversion-focused product description including: Hook paragraph, 5 scannable bullet benefits, technical/key highlights, and CTA.`,
+      blog: `Write a well-structured, SEO-friendly blog article with an engaging title, meta description, introduction, 3-4 H2 sections, and a conclusion with CTA.`,
+      email: `Write a high-converting marketing email including: 3 Subject Line options, Preview Text, Greeting, Persuasive Body, and CTA Button text.`,
+      'ad-copy': `Write 3 paid advertising copy variations for ${platform} Ads, each with Headline (under 40 chars), Primary Text, and Call-to-Action.`,
+      rewrite: `Rewrite the provided content to make it clearer, more engaging, and more persuasive while keeping the original core message.`,
+      grammar: `Correct all grammar, spelling, punctuation, and clarity issues in the provided text. Return the polished text first, followed by a brief list of key fixes.`,
+      tone: `Rewrite the provided content in a "${tone}" tone while preserving all key facts and brand voice.`,
+      translation: `Translate the provided marketing content naturally into ${targetLanguage}, keeping its persuasive marketing tone and cultural relevance intact.`,
+      'video-script': `Write a complete short-form video script for ${platform} with: Hook (0-3s), Scene-by-Scene Visuals & Voiceover, On-Screen Text cues, and Final CTA.`,
+      repurpose: `Repurpose the provided content into a ready-to-use ${repurposeFormat}, optimizing structure and formatting for that format.`,
+      'image-prompt': `Turn the user's idea into a vivid, detailed, studio-quality AI image generation prompt (lighting, composition, style, colors, no text clutter). Return ONLY the refined prompt.`
+    };
+
+    const systemPrompt = [
+      'You are an expert senior marketing strategist and copywriter inside the Pryce AI Content Creation Studio.',
+      brandBlock,
+      audience ? `Target Audience: ${audience}` : '',
+      `Requested Tone: ${tone}`,
+      toolInstructions[String(tool)] || toolInstructions['social-post'],
+      'Output clean, ready-to-use copy without robotic meta-commentary.'
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (process.env.POLLINATIONS_API_KEY) {
+      headers.Authorization = `Bearer ${process.env.POLLINATIONS_API_KEY}`;
+    }
+
+    const aiRes = await fetch('https://text.pollinations.ai/', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: 'openai',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: cleanPrompt }
+        ]
+      })
+    });
+
+    if (!aiRes.ok) {
+      const errTxt = await aiRes.text().catch(() => '');
+      res.status(502).json({
+        success: false,
+        message: `Pollinations AI returned ${aiRes.status}. ${errTxt.slice(0, 140) || 'Please try again.'}`
+      });
+      return;
+    }
+
+    const output = (await aiRes.text()).trim();
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: 'AI_CONTENT_GENERATED',
+      target: String(tool),
+      details: { platform, tone, preserveBrandVoice: Boolean(preserveBrandVoice) },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({ success: true, output, provider: 'Pollinations AI' });
+  } catch (err) {
+    console.error('[AiStudio] Text generation error:', err);
+    res.status(500).json({ success: false, message: 'Unable to reach Pollinations AI right now. Please try again.' });
+  }
+});
+
+app.post('/api/tenant/ai/image', requireAuth, requirePermission('Manage campaigns'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const access = computeAccessState(req.company!);
+    if (!access.unlockedModules.includes('marketing-tools')) {
+      res.status(403).json({ success: false, message: 'Subscribe to unlock AI Image Generation.' });
+      return;
+    }
+
+    const { prompt = '', width = 1024, height = 1024, model = 'flux' } = req.body || {};
+    const cleanPrompt = String(prompt || '').trim();
+    if (!cleanPrompt) {
+      res.status(400).json({ success: false, message: 'Please describe the image you want to generate.' });
+      return;
+    }
+
+    const w = Math.min(1536, Math.max(256, Number(width) || 1024));
+    const h = Math.min(1536, Math.max(256, Number(height) || 1024));
+    const encoded = encodeURIComponent(cleanPrompt);
+    const seed = Math.floor(Math.random() * 999999);
+    const apiKey = process.env.POLLINATIONS_API_KEY || '';
+
+    const candidateUrl = apiKey
+      ? `https://gen.pollinations.ai/image/${encoded}?width=${w}&height=${h}&model=${encodeURIComponent(String(model))}&seed=${seed}&nologo=true`
+      : `https://image.pollinations.ai/prompt/${encoded}?width=${w}&height=${h}&model=${encodeURIComponent(String(model))}&seed=${seed}`;
+
+    const headers: Record<string, string> = {};
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+    const imgRes = await fetch(candidateUrl, { headers });
+    if (!imgRes.ok) {
+      res.status(imgRes.status === 402 ? 402 : 502).json({
+        success: false,
+        requiresApiKey: imgRes.status === 402 || imgRes.status === 401,
+        message:
+          imgRes.status === 402 || imgRes.status === 401
+            ? 'Pollinations AI Image Generation requires POLLINATIONS_API_KEY configured in your environment (get a key at enter.pollinations.ai).'
+            : `Pollinations Image AI returned status ${imgRes.status}. Please try again.`
+      });
+      return;
+    }
+
+    const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+    const buf = Buffer.from(await imgRes.arrayBuffer());
+    const dataUrl = `data:${contentType};base64,${buf.toString('base64')}`;
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: 'AI_IMAGE_GENERATED',
+      target: cleanPrompt.slice(0, 80),
+      details: { width: w, height: h, model },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({ success: true, imageUrl: dataUrl, provider: 'Pollinations AI' });
+  } catch (err) {
+    console.error('[AiStudio] Image generation error:', err);
+    res.status(500).json({ success: false, message: 'Failed to generate image via Pollinations AI.' });
   }
 });
 

@@ -7,10 +7,12 @@ import {
   Share2,
   Send,
   Trash2,
+  Wand2
 } from 'lucide-react';
 import { CampaignHub } from './CampaignHub';
 import { CollateralStudio } from './CollateralStudio';
 import { SocialMediaHub } from './SocialMediaHub';
+import { AiContentStudio } from './AiContentStudio';
 import { tenantFetch, useTenantRecords } from '../../lib/tenantApi';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -19,7 +21,8 @@ const HUB_TABS = [
   { id: 'campaigns', label: '4.1 Campaigns', to: '/dashboard/marketing-tools', icon: <Megaphone className="w-3.5 h-3.5" /> },
   { id: 'email', label: '4.2 Email Engine', to: '/dashboard/marketing-tools/email', icon: <Mail className="w-3.5 h-3.5" /> },
   { id: 'collateral', label: '4.3 E-Brochures & E-Flyers', to: '/dashboard/marketing-tools/collateral', icon: <FileImage className="w-3.5 h-3.5" /> },
-  { id: 'social', label: '4.4 Social Media Management', to: '/dashboard/marketing-tools/social', icon: <Share2 className="w-3.5 h-3.5" /> }
+  { id: 'social', label: '4.4 Social Media Management', to: '/dashboard/marketing-tools/social', icon: <Share2 className="w-3.5 h-3.5" /> },
+  { id: 'ai-studio', label: '4.5 AI Content Studio', to: '/dashboard/marketing-tools/ai-studio', icon: <Wand2 className="w-3.5 h-3.5" /> }
 ];
 
 const inputCls =
@@ -272,7 +275,7 @@ export const MarketingHubTabs: React.FC<{
   marketers: string[];
   searchQuery?: string;
 }> = ({ sub, marketers, searchQuery }) => {
-  const active = sub && ['email', 'collateral', 'social'].includes(sub) ? sub : 'campaigns';
+  const active = sub && ['email', 'collateral', 'social', 'ai-studio'].includes(sub) ? sub : 'campaigns';
 
   return (
     <div className="space-y-5">
@@ -297,6 +300,7 @@ export const MarketingHubTabs: React.FC<{
       {active === 'email' && <EmailMarketingSection />}
       {active === 'collateral' && <CollateralStudio />}
       {active === 'social' && <SocialMediaHub />}
+      {active === 'ai-studio' && <AiContentStudio />}
     </div>
   );
 };
