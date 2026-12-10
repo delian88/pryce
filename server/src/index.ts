@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getPool, initDatabase, isPostgresActive } from './db.js';
+import { createLogger, describeError, logLevelName, maskEmail, requestLogger } from './logger.js';
 import {
   AdminStore,
   AdminUserRecord,
@@ -37,6 +38,9 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const log = createLogger('Server');
+
+app.use(requestLogger);
 
 app.use(cors({
   origin: '*',
@@ -398,6 +402,10 @@ app.post('/api/auth/login', async (req: Request, res: Response): Promise<void> =
 
     const company = await companyStore.findByEmail(parsed.data.email);
     if (!company) {
+      log.warn(
+        `Company login failed: no company account for ${maskEmail(parsed.data.email)} ` +
+          `(storage: ${isPostgresActive() ? 'PostgreSQL' : 'JSON'}). Admins must use /admin/login.`
+      );
       await adminStore.logAudit({
         actorType: 'company',
         actorEmail: parsed.data.email,
@@ -413,6 +421,7 @@ app.post('/api/auth/login', async (req: Request, res: Response): Promise<void> =
       return;
     }
     if (!verifyPassword(parsed.data.password, company.passwordHash)) {
+      log.warn(`Company login failed: wrong password for ${maskEmail(company.email)}`);
       await adminStore.logAudit({
         actorType: 'company',
         actorEmail: company.email,
@@ -997,15 +1006,36 @@ if (fs.existsSync(path.join(CLIENT_DIST_DIR, 'index.html'))) {
   app.get(/^(?!\/api(\/|$)).*/, (_req: Request, res: Response) => {
     res.sendFile(path.join(CLIENT_DIST_DIR, 'index.html'));
   });
-  console.log(`[Pryce Backend API] Serving client from ${CLIENT_DIST_DIR}`);
+  log.info(`Serving client from ${CLIENT_DIST_DIR}`);
+}
+
+function logStartupConfig() {
+  log.info('Starting', {
+    NODE_ENV: process.env.NODE_ENV ?? '(unset)',
+    PORT,
+    LOG_LEVEL: logLevelName(),
+    DATA_DIR,
+    CLIENT_DIST_DIR,
+    clientBuildFound: fs.existsSync(path.join(CLIENT_DIST_DIR, 'index.html')),
+    AUTH_SECRET: process.env.AUTH_SECRET ? 'set' : 'unset (using built-in default)'
+  });
+  if (!process.env.AUTH_SECRET) {
+    log.warn('AUTH_SECRET is not set; tokens are signed with the default secret from the source code.');
+  }
 }
 
 async function startServer() {
+  logStartupConfig();
   await initDatabase();
   await adminStore.bootstrapDefaults();
   app.listen(PORT, () => {
-    console.log(`[Pryce Backend API] Running on http://localhost:${PORT}`);
+    log.info(`Listening on http://0.0.0.0:${PORT} (storage: ${isPostgresActive() ? 'PostgreSQL' : 'JSON files'})`);
   });
 }
 
-startServer();
+process.on('unhandledRejection', (reason) => log.error('Unhandled promise rejection', describeError(reason)));
+
+startServer().catch((err) => {
+  log.error('Fatal error during startup', describeError(err));
+  process.exit(1);
+});

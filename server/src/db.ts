@@ -2,6 +2,10 @@ import { Pool, PoolConfig } from 'pg';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import dns from 'dns/promises';
+import { createLogger, describeError } from './logger.js';
+
+const log = createLogger('DB');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -239,27 +243,161 @@ CREATE TABLE IF NOT EXISTS email_logs (
 CREATE INDEX IF NOT EXISTS idx_email_logs_created_at ON email_logs(created_at DESC);
 `;
 
+const URL_ENV_VARS = [
+  'DATABASE_URL',
+  'DATABASE_PRIVATE_URL',
+  'POSTGRES_URL',
+  'POSTGRES_PRISMA_URL',
+  'POSTGRESQL_URL',
+  'PRYCE_DATABASE_URL',
+  'DB_URL'
+];
+
+interface DatabaseTarget {
+  source: string;
+  host?: string;
+  port?: number;
+  database?: string;
+  user?: string;
+  passwordSet: boolean;
+  sslmodeInUrl?: string;
+}
+
+/** Describe where we are connecting, without secrets. */
+function describeDatabaseTarget(config: PoolConfig): DatabaseTarget {
+  if (config.connectionString) {
+    const source = URL_ENV_VARS.find((k) => process.env[k]) || 'connection string';
+    try {
+      const u = new URL(config.connectionString);
+      return {
+        source,
+        host: u.hostname,
+        port: u.port ? Number(u.port) : 5432,
+        database: decodeURIComponent(u.pathname.replace(/^\//, '')) || undefined,
+        user: decodeURIComponent(u.username) || undefined,
+        passwordSet: Boolean(u.password),
+        sslmodeInUrl: u.searchParams.get('sslmode') || undefined
+      };
+    } catch {
+      return { source: `${source} (unparseable URL)`, passwordSet: false };
+    }
+  }
+  return {
+    source: 'PGHOST/PGDATABASE/PGUSER (discrete vars)',
+    host: config.host,
+    port: config.port,
+    database: config.database,
+    user: config.user,
+    passwordSet: Boolean(config.password)
+  };
+}
+
+function hintFor(err: unknown, target: DatabaseTarget): string | null {
+  const e = err as { code?: string; message?: string };
+  const host = target.host || '';
+  switch (e?.code) {
+    case 'ENETUNREACH':
+    case 'EHOSTUNREACH':
+      return host.includes('supabase.co') && !host.includes('pooler')
+        ? 'Supabase direct connections are IPv6-only and this network has no IPv6 route. Use the Session pooler connection string (aws-0-<region>.pooler.supabase.com:5432, user postgres.<project-ref>).'
+        : 'Host unreachable from this network. If the host is IPv6-only, this network/container may lack IPv6.';
+    case 'ENOTFOUND':
+    case 'EAI_AGAIN':
+      return 'DNS lookup failed. Check the hostname in the connection string.';
+    case 'ECONNREFUSED':
+      return 'Nothing is listening at that host/port. Check the port and that the database is running.';
+    case 'ETIMEDOUT':
+      return 'Connection timed out. A firewall or network restriction may be blocking the port.';
+    case '28P01':
+      return 'Password authentication failed. Check the password (special characters must be URL-encoded). For the Supabase pooler the user must be postgres.<project-ref>.';
+    case '3D000':
+      return 'The database name does not exist.';
+    case 'SELF_SIGNED_CERT_IN_CHAIN':
+    case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE':
+    case 'DEPTH_ZERO_SELF_SIGNED_CERT':
+      return 'TLS certificate not trusted. Remove sslmode=require/verify-full from the URL (it overrides DATABASE_SSL).';
+  }
+  if (/tenant or user not found/i.test(e?.message || '')) {
+    return 'Supabase pooler did not recognise the user. It must be postgres.<project-ref>, and the region in the host must match the project.';
+  }
+  if (/does not support SSL/i.test(e?.message || '')) {
+    return 'Server does not support SSL. Set DATABASE_SSL=false.';
+  }
+  return null;
+}
+
 export async function initDatabase(): Promise<boolean> {
   const config = getDatabaseConfig();
   if (!config) {
-    console.log('[Pryce DB] No DATABASE_URL detected; using local JSON file persistence.');
+    log.warn(
+      `No database configured (checked ${URL_ENV_VARS.join(', ')} and PGHOST/PGDATABASE/PGUSER). Storage mode: JSON files.`
+    );
     return false;
   }
 
+  const target = describeDatabaseTarget(config);
+  log.info('Database target', {
+    source: target.source,
+    host: target.host,
+    port: target.port,
+    database: target.database,
+    user: target.user,
+    passwordSet: target.passwordSet,
+    ssl: config.ssl === false ? 'disabled' : 'enabled (certificate not verified)',
+    sslmodeInUrl: target.sslmodeInUrl ?? '(none)',
+    DATABASE_SSL: process.env.DATABASE_SSL ?? '(unset)'
+  });
+  if (target.sslmodeInUrl && config.ssl !== false) {
+    log.warn(`sslmode=${target.sslmodeInUrl} in the URL overrides the app's SSL setting and may enforce certificate verification.`);
+  }
+
+  if (target.host) {
+    try {
+      const addrs = await dns.lookup(target.host, { all: true });
+      const v4 = addrs.filter((a) => a.family === 4).map((a) => a.address);
+      const v6 = addrs.filter((a) => a.family === 6).map((a) => a.address);
+      log.info(`DNS ${target.host}: IPv4=[${v4.join(', ') || 'none'}] IPv6=[${v6.join(', ') || 'none'}]`);
+      if (v4.length === 0 && v6.length > 0) {
+        log.warn('Host resolves to IPv6 only. Connection will fail if this network/container has no IPv6 route.');
+      }
+    } catch (err) {
+      log.error(`DNS lookup failed for ${target.host}`, describeError(err));
+    }
+  }
+
+  const started = Date.now();
   try {
     pool = new Pool(config);
+    pool.on('error', (err) => log.error('Idle PostgreSQL client error', describeError(err)));
+
     await pool.query('SELECT 1');
+    const { rows } = await pool.query('SELECT current_user, current_database(), version()');
+    log.info(`Connected in ${Date.now() - started}ms as ${rows[0].current_user} to ${rows[0].current_database}`);
+    log.debug(`Server version: ${rows[0].version}`);
 
     // Load schema.sql if present, otherwise use inline SQL
     const schemaPath = path.resolve(__dirname, '../sql/schema.sql');
-    const sql = fs.existsSync(schemaPath) ? fs.readFileSync(schemaPath, 'utf-8') : MIGRATION_SQL;
+    const useFile = fs.existsSync(schemaPath);
+    const sql = useFile ? fs.readFileSync(schemaPath, 'utf-8') : MIGRATION_SQL;
+    const schemaStart = Date.now();
     await pool.query(sql);
+    const tables = await pool.query(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name"
+    );
+    log.info(
+      `Schema applied from ${useFile ? schemaPath : 'inline SQL'} in ${Date.now() - schemaStart}ms; ${tables.rows.length} public tables`
+    );
+    log.debug(`Tables: ${tables.rows.map((r) => r.table_name).join(', ')}`);
 
     dbConnected = true;
-    console.log('[Pryce DB] Connected to PostgreSQL and verified all 14 production tables.');
+    log.info('Storage mode: PostgreSQL');
     return true;
   } catch (err) {
-    console.error('[Pryce DB] PostgreSQL connection/migration failed, falling back to JSON storage:', err);
+    log.error(`PostgreSQL connection/migration failed after ${Date.now() - started}ms`, describeError(err));
+    const hint = hintFor(err, target);
+    if (hint) log.error(`Hint: ${hint}`);
+    log.warn('Storage mode: JSON files (FALLBACK). Data will NOT be written to PostgreSQL.');
+    await pool?.end().catch(() => {});
     pool = null;
     dbConnected = false;
     return false;

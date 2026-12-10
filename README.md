@@ -108,8 +108,21 @@ Open **`http://localhost:5000`**. Health check: `GET /api/health`.
 | `DATA_DIR` | `/app/server/data` | Where `submissions.json` is persisted (mount a volume) |
 | `CLIENT_DIST_DIR` | `/app/client/dist` | Built client served as static files |
 | `NODE_ENV` | `production` | Node environment |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` also logs static asset requests |
 
 None of these must be set. See `.env.example`.
+
+#### Secrets from Doppler
+The image includes the Doppler CLI. When `DOPPLER_TOKEN` is set on the container, the entrypoint runs the server under `doppler run`, so every secret in that Doppler config is loaded as an environment variable at startup. Doppler values override variables set on the container. Without `DOPPLER_TOKEN`, the server starts with the container's own environment.
+
+- Use a **service token** for the production config (Doppler → project → `prd` → Access → Service Tokens). The token selects the project and config.
+- Only `DOPPLER_TOKEN` needs to be set in the host (e.g. Dokploy); keep `DATABASE_URL`, `AUTH_SECRET`, `ADMIN_*` and the rest in Doppler.
+- Don't set `PORT` in Doppler unless it is `5000`: the container healthcheck and exposed port are fixed at build time.
+- Secrets are read once at startup. Restart the container after changing them in Doppler.
+
+```bash
+docker run -d -p 5000:5000 -e DOPPLER_TOKEN=dp.st.prd.xxxx -v pryce-data:/app/server/data pryce-web
+```
 
 ---
 
