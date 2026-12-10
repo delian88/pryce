@@ -31,7 +31,8 @@ import {
   TrendingUp,
   Wallet,
   ListChecks,
-  Building2
+  Building2,
+  ChevronDown
 } from 'lucide-react';
 import { useAuth, ModuleId } from '../context/AuthContext';
 import { useSiteConfig } from '../context/SiteConfigContext';
@@ -105,6 +106,14 @@ const SIDEBAR_ITEMS: SidebarModule[] = [
   }
 ];
 
+const MARKETING_SUBMENU: { id: string; label: string; to: string }[] = [
+  { id: 'campaigns', label: 'Campaigns', to: '/dashboard/marketing-tools' },
+  { id: 'email', label: 'Email Engine', to: '/dashboard/marketing-tools/email' },
+  { id: 'collateral', label: 'E-Brochures & E-Flyers', to: '/dashboard/marketing-tools/collateral' },
+  { id: 'social', label: 'Social Media Management', to: '/dashboard/marketing-tools/social' },
+  { id: 'ai-studio', label: 'AI Content Studio', to: '/dashboard/marketing-tools/ai-studio' }
+];
+
 const TENANT_ITEMS: { id: string; label: string; description: string; icon: React.ReactNode }[] = [
   { id: 'sales', label: 'Sales & Orders', description: 'Record sales, track orders and monitor revenue', icon: <Wallet className="w-4 h-4 shrink-0" /> },
   { id: 'enquiries', label: 'Customer Enquiries', description: 'Log enquiries and see how ShotoraAI and your team resolve them', icon: <MessageSquare className="w-4 h-4 shrink-0" /> },
@@ -128,6 +137,7 @@ export const DashboardPage: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [marketingMenuOpen, setMarketingMenuOpen] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showStatusInfo, setShowStatusInfo] = useState(false);
@@ -473,32 +483,82 @@ export const DashboardPage: React.FC = () => {
           {visibleSidebarItems.map((item) => {
             const unlocked = isUnlocked(item.id);
             const active = !tenantView && activeView === item.id;
+            const isMarketing = item.id === 'marketing-tools';
+            const activeMarketingSub = sub && ['email', 'collateral', 'social', 'ai-studio'].includes(sub) ? sub : 'campaigns';
             return (
-              <Link
-                key={item.id}
-                to={getSectionPath(item.id)}
-                onClick={() => setMobileSidebarOpen(false)}
-                className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors ${
-                  active
-                    ? 'text-white font-bold'
-                    : unlocked
-                    ? 'text-blue-100/90 hover:text-white hover:bg-white/10'
-                    : 'text-blue-200/65 hover:bg-white/10'
-                }`}
-              >
-                {active && (
-                  <motion.div
-                    layoutId="activeSidebarPill"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 bg-white/20 backdrop-blur-xs rounded-xl border border-white/15 shadow-xs"
-                  />
+              <div key={item.id} className="space-y-1">
+                <div className="relative flex items-center">
+                  <Link
+                    to={getSectionPath(item.id)}
+                    onClick={() => {
+                      if (isMarketing) setMarketingMenuOpen(true);
+                      setMobileSidebarOpen(false);
+                    }}
+                    className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors ${
+                      active
+                        ? 'text-white font-bold'
+                        : unlocked
+                        ? 'text-blue-100/90 hover:text-white hover:bg-white/10'
+                        : 'text-blue-200/65 hover:bg-white/10'
+                    }`}
+                  >
+                    {active && (
+                      <motion.div
+                        layoutId="activeSidebarPill"
+                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                        className="absolute inset-0 bg-white/20 backdrop-blur-xs rounded-xl border border-white/15 shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10 flex items-center space-x-3 min-w-0">
+                      {item.icon}
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    <span className="relative z-10 flex items-center space-x-1 shrink-0">
+                      {!unlocked && <Lock className="w-3.5 h-3.5 text-amber-300" />}
+                      {isMarketing && unlocked && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setMarketingMenuOpen((prev) => !prev);
+                          }}
+                          className="p-0.5 rounded hover:bg-white/15"
+                          aria-label="Toggle Marketing Hub submenu"
+                        >
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                              marketingMenuOpen ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+                      )}
+                    </span>
+                  </Link>
+                </div>
+
+                {isMarketing && unlocked && (marketingMenuOpen || active) && (
+                  <div className="pl-7 pr-2 space-y-0.5">
+                    {MARKETING_SUBMENU.map((sm) => {
+                      const subActive = active && activeMarketingSub === sm.id;
+                      return (
+                        <Link
+                          key={sm.id}
+                          to={sm.to}
+                          onClick={() => setMobileSidebarOpen(false)}
+                          className={`block px-3 py-1.5 rounded-lg text-xs transition-colors truncate ${
+                            subActive
+                              ? 'bg-white/20 text-white font-bold'
+                              : 'text-blue-100/80 hover:text-white hover:bg-white/10'
+                          }`}
+                        >
+                          {sm.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
                 )}
-                <span className="relative z-10 flex items-center space-x-3 min-w-0">
-                  {item.icon}
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {!unlocked && <Lock className="relative z-10 w-3.5 h-3.5 text-amber-300 shrink-0" />}
-              </Link>
+              </div>
             );
           })}
         </nav>
