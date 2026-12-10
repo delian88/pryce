@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getPool, initDatabase, isPostgresActive } from './db.js';
+import { TenantStore, RECORD_KINDS, REQUIRED_FIELDS, RecordKind } from './tenantStore.js';
 import { createLogger, describeError, logLevelName, maskEmail, requestLogger } from './logger.js';
 import {
   AdminStore,
@@ -66,6 +67,7 @@ if (!fs.existsSync(SUBMISSIONS_FILE)) {
 }
 const companyStore = new CompanyStore(DATA_DIR);
 const adminStore = new AdminStore(DATA_DIR);
+const tenantStore = new TenantStore(DATA_DIR);
 
 interface AuthenticatedRequest extends Request {
   company?: CompanyRecord;
@@ -702,6 +704,154 @@ app.post('/api/dashboard/workspace/:moduleId', requireAuth, async (req: Authenti
   } catch (err) {
     console.error('[Workspace] Error:', err);
     res.status(500).json({ success: false, message: 'Unable to save workspace record.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Business / Tenant Dashboard: overview, business settings & tenant records
+// ---------------------------------------------------------------------------
+function parseRecordKind(raw: unknown): RecordKind | null {
+  const k = String(raw);
+  return (RECORD_KINDS as readonly string[]).includes(k) ? (k as RecordKind) : null;
+}
+
+function cleanRecordData(input: unknown): Record<string, any> | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(key)) continue;
+    if (typeof value === 'string') out[key] = value.slice(0, 2000);
+    else if (typeof value === 'number' || typeof value === 'boolean') out[key] = value;
+    else if (Array.isArray(value)) out[key] = value.filter((v) => typeof v === 'string').slice(0, 50).map((v) => String(v).slice(0, 100));
+  }
+  return out;
+}
+
+app.get('/api/tenant/overview', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const access = computeAccessState(req.company!);
+    const overview = await tenantStore.buildOverview(req.company!, access);
+    res.json({ success: true, overview });
+  } catch (err) {
+    console.error('[TenantOverview] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to load dashboard overview.' });
+  }
+});
+
+app.get('/api/tenant/profile', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const profile = await tenantStore.getProfile(req.company!.id);
+    res.json({ success: true, profile });
+  } catch (err) {
+    console.error('[TenantProfile] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to load business profile.' });
+  }
+});
+
+app.put('/api/tenant/profile', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const body = req.body || {};
+    if (typeof body.logoUrl === 'string' && body.logoUrl.length > 1_500_000) {
+      res.status(400).json({ success: false, message: 'Logo is too large. Please upload an image under 1 MB.' });
+      return;
+    }
+    const profile = await tenantStore.saveProfile(req.company!.id, body);
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.company!.email,
+      action: 'BUSINESS_PROFILE_UPDATED',
+      target: req.company!.companyName,
+      details: { fields: Object.keys(body) },
+      ipAddress: getClientIp(req)
+    });
+    res.json({ success: true, profile });
+  } catch (err) {
+    console.error('[TenantProfile] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to save business profile.' });
+  }
+});
+
+app.get('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const kind = parseRecordKind(req.params.kind);
+  if (!kind) {
+    res.status(400).json({ success: false, message: 'Unknown record type.' });
+    return;
+  }
+  try {
+    const records = await tenantStore.listRecords(req.company!.id, kind);
+    res.json({ success: true, records });
+  } catch (err) {
+    console.error('[TenantRecords] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to load records.' });
+  }
+});
+
+app.post('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const kind = parseRecordKind(req.params.kind);
+  if (!kind) {
+    res.status(400).json({ success: false, message: 'Unknown record type.' });
+    return;
+  }
+  const data = cleanRecordData(req.body);
+  if (!data) {
+    res.status(400).json({ success: false, message: 'Invalid record data.' });
+    return;
+  }
+  const missing = REQUIRED_FIELDS[kind].filter((f) => data[f] === undefined || String(data[f]).trim() === '');
+  if (missing.length) {
+    res.status(400).json({ success: false, message: `Missing required field(s): ${missing.join(', ')}.` });
+    return;
+  }
+  try {
+    const record = await tenantStore.createRecord(req.company!.id, kind, data);
+    res.status(201).json({ success: true, record });
+  } catch (err) {
+    console.error('[TenantRecords] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to save record.' });
+  }
+});
+
+app.put('/api/tenant/records/:kind/:id', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const kind = parseRecordKind(req.params.kind);
+  const data = cleanRecordData(req.body);
+  if (!kind || !data) {
+    res.status(400).json({ success: false, message: 'Invalid request.' });
+    return;
+  }
+  const missing = REQUIRED_FIELDS[kind].filter((f) => data[f] === undefined || String(data[f]).trim() === '');
+  if (missing.length) {
+    res.status(400).json({ success: false, message: `Missing required field(s): ${missing.join(', ')}.` });
+    return;
+  }
+  try {
+    const record = await tenantStore.updateRecord(req.company!.id, kind, String(req.params.id), data);
+    if (!record) {
+      res.status(404).json({ success: false, message: 'Record not found.' });
+      return;
+    }
+    res.json({ success: true, record });
+  } catch (err) {
+    console.error('[TenantRecords] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to update record.' });
+  }
+});
+
+app.delete('/api/tenant/records/:kind/:id', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const kind = parseRecordKind(req.params.kind);
+  if (!kind) {
+    res.status(400).json({ success: false, message: 'Unknown record type.' });
+    return;
+  }
+  try {
+    const ok = await tenantStore.deleteRecord(req.company!.id, kind, String(req.params.id));
+    if (!ok) {
+      res.status(404).json({ success: false, message: 'Record not found.' });
+      return;
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[TenantRecords] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to delete record.' });
   }
 });
 

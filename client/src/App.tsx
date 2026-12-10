@@ -61,6 +61,7 @@ function AppShell() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/dashboard/:section" element={<DashboardPage />} />
+          <Route path="/dashboard/:section/:sub" element={<DashboardPage />} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/admin/:tab" element={<AdminDashboardPage />} />

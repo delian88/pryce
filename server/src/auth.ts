@@ -62,6 +62,7 @@ export interface WorkspaceInventoryItem {
   product: string;
   warehouseStock: number;
   allocatedToMarketers: number;
+  unitPrice?: number;
   status: 'Healthy' | 'Low Stock';
   updatedAt?: string;
 }
@@ -275,7 +276,7 @@ export class CompanyStore {
           [row.id]
         ),
         pool.query(
-          'SELECT id, sku, product, warehouse_stock, allocated_to_marketers, status, updated_at FROM inventory_items WHERE company_id = $1 ORDER BY updated_at DESC',
+          'SELECT id, sku, product, warehouse_stock, allocated_to_marketers, unit_price, status, updated_at FROM inventory_items WHERE company_id = $1 ORDER BY updated_at DESC',
           [row.id]
         ),
         pool.query(
@@ -340,6 +341,7 @@ export class CompanyStore {
           product: i.product,
           warehouseStock: Number(i.warehouse_stock) || 0,
           allocatedToMarketers: Number(i.allocated_to_marketers) || 0,
+          unitPrice: Number(i.unit_price) || 0,
           status: i.status,
           updatedAt: new Date(i.updated_at).toISOString()
         })),
@@ -618,8 +620,8 @@ export class CompanyStore {
       } else if (moduleId === 'inventory-movement' && body.product) {
         const stock = Number(body.warehouseStock) || 0;
         await pool.query(
-          `INSERT INTO inventory_items (id, company_id, sku, product, warehouse_stock, allocated_to_marketers, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          `INSERT INTO inventory_items (id, company_id, sku, product, warehouse_stock, allocated_to_marketers, unit_price, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
           [
             `inv_${Date.now()}`,
             company.id,
@@ -627,6 +629,7 @@ export class CompanyStore {
             String(body.product).trim(),
             stock,
             Number(body.allocatedToMarketers) || 0,
+            Number(body.unitPrice) || 0,
             stock < 50 ? 'Low Stock' : 'Healthy'
           ]
         );
@@ -719,6 +722,7 @@ export class CompanyStore {
           product: String(body.product).trim(),
           warehouseStock: stock,
           allocatedToMarketers: Number(body.allocatedToMarketers) || 0,
+          unitPrice: Number(body.unitPrice) || 0,
           status: stock < 50 ? 'Low Stock' : 'Healthy',
           updatedAt: nowIso
         },

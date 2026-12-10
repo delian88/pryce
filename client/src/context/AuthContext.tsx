@@ -40,6 +40,7 @@ export interface WorkspaceInventoryItem {
   product: string;
   warehouseStock: number;
   allocatedToMarketers: number;
+  unitPrice?: number;
   status: 'Healthy' | 'Low Stock';
   updatedAt?: string;
 }

@@ -28,12 +28,17 @@ import {
   FolderOpen,
   ArrowRight,
   AlertTriangle,
-  TrendingUp
+  TrendingUp,
+  Wallet,
+  ListChecks,
+  Building2
 } from 'lucide-react';
 import { useAuth, ModuleId } from '../context/AuthContext';
 import { useSiteConfig } from '../context/SiteConfigContext';
 import { useToast } from '../context/ToastContext';
 import { AnimatedLogo } from '../components/AnimatedLogo';
+import { TenantOverview } from '../components/tenant/TenantOverview';
+import { SalesOrdersSection, EnquiriesSection, TasksSection, SettingsSection } from '../components/tenant/TenantSections';
 
 type NavView = 'overview' | ModuleId;
 
@@ -99,12 +104,21 @@ const SIDEBAR_ITEMS: SidebarModule[] = [
   }
 ];
 
+const TENANT_ITEMS: { id: string; label: string; description: string; icon: React.ReactNode }[] = [
+  { id: 'sales', label: 'Sales & Orders', description: 'Record sales, track orders and monitor revenue', icon: <Wallet className="w-4 h-4 shrink-0" /> },
+  { id: 'enquiries', label: 'Customer Enquiries', description: 'Log enquiries and see how ShotoraAI and your team resolve them', icon: <MessageSquare className="w-4 h-4 shrink-0" /> },
+  { id: 'tasks', label: 'Tasks & Team Activity', description: 'Pending tasks and marketing team activity log', icon: <ListChecks className="w-4 h-4 shrink-0" /> },
+  { id: 'settings', label: 'Business Settings', description: 'Company profile, branches, employees, roles, brand and billing', icon: <Building2 className="w-4 h-4 shrink-0" /> }
+];
+
 export const DashboardPage: React.FC = () => {
   const { company, access, loading, logout, activateSubscription, mutateWorkspace } = useAuth();
   const { settings, packages: livePackages, formatCurrency } = useSiteConfig();
   const toast = useToast();
   const navigate = useNavigate();
-  const { section } = useParams<{ section?: string }>();
+  const { section, sub } = useParams<{ section?: string; sub?: string }>();
+  const tenantItem = TENANT_ITEMS.find((t) => t.id === section);
+  const tenantView = tenantItem ? tenantItem.id : null;
 
   const validNavIds = useMemo(() => new Set<string>(SIDEBAR_ITEMS.map((i) => i.id)), []);
   const activeView: NavView = section && validNavIds.has(section) ? (section as NavView) : 'overview';
@@ -124,15 +138,19 @@ export const DashboardPage: React.FC = () => {
   const [marketerForm, setMarketerForm] = useState({ name: '', role: 'Field Marketer', territory: '' });
   const [leadForm, setLeadForm] = useState({ clientName: '', channel: 'ShotoraAI WhatsApp', stage: 'New', value: '' });
   const [campaignForm, setCampaignForm] = useState({ name: '', tool: 'AI Digital Engine', reach: '' });
-  const [stockForm, setStockForm] = useState({ sku: '', product: '', warehouseStock: '', allocatedToMarketers: '0' });
+  const [stockForm, setStockForm] = useState({ sku: '', product: '', warehouseStock: '', allocatedToMarketers: '0', unitPrice: '' });
   const [trainingForm, setTrainingForm] = useState({ title: '', category: 'Product Curriculum', progressPct: '0', status: 'Scheduled' });
   const [shotoraForm, setShotoraForm] = useState({ phoneNumber: '', whatsappLine: '', webChatStatus: 'Active' });
 
   useEffect(() => {
     const currentMeta = SIDEBAR_ITEMS.find((i) => i.id === activeView);
-    const sectionPrefix = activeView === 'overview' || !currentMeta ? '' : `${currentMeta.label} | `;
+    const sectionPrefix = tenantItem
+      ? `${tenantItem.label} | `
+      : activeView === 'overview' || !currentMeta
+      ? ''
+      : `${currentMeta.label} | `;
     document.title = company ? `${sectionPrefix}${company.companyName} | Pryce Workspace` : 'Workspace | Pryce';
-  }, [company, activeView]);
+  }, [company, activeView, tenantItem]);
 
   useEffect(() => {
     if (!loading && !company) {
@@ -283,6 +301,14 @@ export const DashboardPage: React.FC = () => {
       ? 100
       : Math.min(100, Math.round((access.trialDaysRemaining / 7) * 100));
 
+  const marketerNames = company.workspace.marketers.map((m) => m.name);
+  const subscriptionLabel =
+    access.effectiveStatus === 'active'
+      ? `Pryce ${(company.subscriptionTier || 'scale').toUpperCase()} (${company.billingCycle || 'monthly'})`
+      : access.effectiveStatus === 'trial'
+      ? `Free trial — ${access.trialDaysRemaining} day(s) left`
+      : 'Limited access (trial ended)';
+
   const totalPipeline = company.workspace.leads.reduce((s, l) => s + (l.value || 0), 0);
   const totalStock = company.workspace.inventory.reduce((s, i) => s + (i.warehouseStock || 0), 0);
 
@@ -307,7 +333,8 @@ export const DashboardPage: React.FC = () => {
       payload = {
         ...stockForm,
         warehouseStock: Number(stockForm.warehouseStock) || 0,
-        allocatedToMarketers: Number(stockForm.allocatedToMarketers) || 0
+        allocatedToMarketers: Number(stockForm.allocatedToMarketers) || 0,
+        unitPrice: Number(stockForm.unitPrice) || 0
       };
     }
     if (createTarget === 'brand-training') {
@@ -323,7 +350,7 @@ export const DashboardPage: React.FC = () => {
       setMarketerForm({ name: '', role: 'Field Marketer', territory: '' });
       setLeadForm({ clientName: '', channel: 'ShotoraAI WhatsApp', stage: 'New', value: '' });
       setCampaignForm({ name: '', tool: 'AI Digital Engine', reach: '' });
-      setStockForm({ sku: '', product: '', warehouseStock: '', allocatedToMarketers: '0' });
+      setStockForm({ sku: '', product: '', warehouseStock: '', allocatedToMarketers: '0', unitPrice: '' });
       setTrainingForm({ title: '', category: 'Product Curriculum', progressPct: '0', status: 'Scheduled' });
       showNotice('Saved to your company database.', 'success');
     } else {
@@ -420,7 +447,7 @@ export const DashboardPage: React.FC = () => {
         <nav className="space-y-1">
           {SIDEBAR_ITEMS.map((item) => {
             const unlocked = isUnlocked(item.id);
-            const active = activeView === item.id;
+            const active = !tenantView && activeView === item.id;
             return (
               <Link
                 key={item.id}
@@ -446,6 +473,35 @@ export const DashboardPage: React.FC = () => {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {!unlocked && <Lock className="relative z-10 w-3.5 h-3.5 text-amber-300 shrink-0" />}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200 mt-6 mb-2 px-3.5">Business</div>
+        <nav className="space-y-1">
+          {TENANT_ITEMS.map((item) => {
+            const active = tenantView === item.id;
+            return (
+              <Link
+                key={item.id}
+                to={item.id === 'settings' ? '/dashboard/settings/profile' : `/dashboard/${item.id}`}
+                onClick={() => setMobileSidebarOpen(false)}
+                className={`relative w-full flex items-center px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors ${
+                  active ? 'text-white font-bold' : 'text-blue-100/90 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                {active && (
+                  <motion.div
+                    layoutId="activeSidebarPill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 bg-white/20 backdrop-blur-xs rounded-xl border border-white/15 shadow-xs"
+                  />
+                )}
+                <span className="relative z-10 flex items-center space-x-3 min-w-0">
+                  {item.icon}
+                  <span className="truncate">{item.label}</span>
+                </span>
               </Link>
             );
           })}
@@ -743,6 +799,32 @@ export const DashboardPage: React.FC = () => {
             )}
           </AnimatePresence>
 
+          {tenantView && tenantItem ? (
+            <div className="space-y-5">
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+                <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-400 mb-1">
+                  <Link to="/dashboard" className="hover:text-[#2563eb] transition-colors">My Workspace</Link>
+                  <span>/</span>
+                  <span className="text-[#2563eb]">{tenantItem.label}</span>
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-black font-display bg-clip-text text-transparent bg-gradient-to-r from-[#1d4ed8] to-pryce-navy tracking-tight">{tenantItem.label}</h1>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">{tenantItem.description}</p>
+              </motion.div>
+              {tenantView === 'sales' && <SalesOrdersSection marketers={marketerNames} />}
+              {tenantView === 'enquiries' && <EnquiriesSection />}
+              {tenantView === 'tasks' && <TasksSection marketers={marketerNames} />}
+              {tenantView === 'settings' && (
+                <SettingsSection
+                  sub={sub || 'profile'}
+                  companyName={company.companyName}
+                  email={company.email}
+                  subscriptionLabel={subscriptionLabel}
+                  onUpgrade={() => setShowUpgradeModal(true)}
+                />
+              )}
+            </div>
+          ) : (
+          <>
           {/* Workspace Header Row */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -807,33 +889,7 @@ export const DashboardPage: React.FC = () => {
           {/* Overview-Only KPI Strip & Quick Access Folder-Tab Row */}
           {activeView === 'overview' && (
             <>
-              {/* Live Executive KPI Micro-Strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                {[
-                  { label: 'KYM Marketers', value: String(company.workspace.marketers.length), accent: 'text-[#2563eb]', bg: 'bg-blue-50', icon: <UserCheck className="w-4 h-4 text-[#2563eb]" />, to: '/dashboard/recruitment-kym' },
-                  { label: 'CRM Pipeline', value: formatCurrency(totalPipeline), accent: 'text-emerald-600', bg: 'bg-emerald-50', icon: <TrendingUp className="w-4 h-4 text-emerald-600" />, to: '/dashboard/crm-erp' },
-                  { label: 'Active Campaigns', value: String(company.workspace.campaigns.length), accent: 'text-indigo-600', bg: 'bg-indigo-50', icon: <Megaphone className="w-4 h-4 text-indigo-600" />, to: '/dashboard/marketing-tools' },
-                  { label: 'Warehouse Units', value: totalStock.toLocaleString(), accent: 'text-amber-600', bg: 'bg-amber-50', icon: <Package className="w-4 h-4 text-amber-600" />, to: '/dashboard/inventory-movement' }
-                ].map((kpi, idx) => (
-                  <Link key={kpi.label} to={kpi.to} className="block">
-                    <motion.div
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.35, delay: idx * 0.05 }}
-                      whileHover={{ y: -2 }}
-                      className="bg-white rounded-2xl p-4 border border-slate-200/70 hover:border-blue-200 shadow-xs flex items-center justify-between transition-colors"
-                    >
-                      <div>
-                        <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{kpi.label}</div>
-                        <div className={`text-xl sm:text-2xl font-black font-display mt-0.5 ${kpi.accent}`}>{kpi.value}</div>
-                      </div>
-                      <div className={`w-10 h-10 rounded-xl ${kpi.bg} flex items-center justify-center shrink-0`}>
-                        {kpi.icon}
-                      </div>
-                    </motion.div>
-                  </Link>
-                ))}
-              </div>
+              <TenantOverview />
 
               {/* QUICK ACCESS Animated Folder-Tab Row */}
               <section className="space-y-3">
@@ -1316,6 +1372,8 @@ export const DashboardPage: React.FC = () => {
               )}
             </motion.div>
           </AnimatePresence>
+          </>
+          )}
         </main>
       </div>
 
@@ -1462,6 +1520,15 @@ export const DashboardPage: React.FC = () => {
                       placeholder="Warehouse stock units"
                       value={stockForm.warehouseStock}
                       onChange={(e) => setStockForm({ ...stockForm, warehouseStock: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="Unit price (for inventory valuation)"
+                      value={stockForm.unitPrice}
+                      onChange={(e) => setStockForm({ ...stockForm, unitPrice: e.target.value })}
                       className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
                     />
                   </>
