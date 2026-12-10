@@ -167,6 +167,14 @@ export const AdminDashboardPage: React.FC = () => {
   const [auditFilter, setAuditFilter] = useState<string>('ALL');
   const [testEmailTo, setTestEmailTo] = useState('');
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
+  const [smtpForm, setSmtpForm] = useState({
+    host: 'smtp.postmarkapp.com',
+    port: '587',
+    user: '',
+    pass: '',
+    from: 'info@gopryce.com'
+  });
+  const [savingSmtp, setSavingSmtp] = useState(false);
 
   const showNotice = (msg: string, variant: 'success' | 'error' | 'info' = 'success') => {
     toast.notify(msg, variant);
@@ -387,6 +395,27 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  const handleSaveSmtp = async () => {
+    setSavingSmtp(true);
+    try {
+      const res = await fetch('/api/admin/smtp', {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ ...smtpForm, port: Number(smtpForm.port) || 587 })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showNotice(data.message || 'SMTP settings saved!', data.verified ? 'success' : 'info');
+      } else {
+        showNotice(data.message || 'Failed to save SMTP settings.', 'error');
+      }
+    } catch {
+      showNotice('Could not reach SMTP config endpoint.', 'error');
+    } finally {
+      setSavingSmtp(false);
+    }
+  };
+
   const handleSendTestEmail = async () => {
     setSendingTestEmail(true);
     try {
@@ -566,8 +595,8 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="min-h-screen w-full bg-[#fafcff] flex flex-col">
-      {/* Top Bar */}
-      <header className="h-16 sm:h-20 px-4 sm:px-6 lg:px-8 bg-white/95 backdrop-blur-md border-b border-slate-100 flex items-center justify-between gap-4 sticky top-0 z-30">
+      {/* Fixed Top Bar (Desktop & Mobile) */}
+      <header className="fixed top-0 left-0 right-0 h-16 sm:h-20 px-4 sm:px-6 lg:px-8 bg-white/95 backdrop-blur-md border-b border-slate-100 flex items-center justify-between gap-4 z-40">
         <div className="flex items-center space-x-3">
           <button
             type="button"
@@ -618,7 +647,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </header>
 
-      <div className="flex-1 flex w-full relative">
+      <div className="flex-1 flex w-full relative pt-16 sm:pt-20">
         {/* Desktop Curved Sidebar */}
         <aside className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 bg-gradient-to-b from-pryce-deep via-pryce-navy to-[#1d4ed8] text-white rounded-tr-[2.25rem] p-6 shadow-xl relative overflow-hidden">
           <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-pryce-cyan/15 blur-3xl pointer-events-none" />
@@ -1063,12 +1092,53 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Postmark SMTP Test Panel */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              {/* Postmark SMTP Configuration & Test Panel */}
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
                 <div className="text-xs font-bold text-pryce-navy uppercase tracking-wider">
-                  Postmark SMTP Email Verification
+                  Postmark SMTP Email Settings &amp; Verification
                 </div>
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <input
+                    value={smtpForm.host}
+                    onChange={(e) => setSmtpForm({ ...smtpForm, host: e.target.value })}
+                    placeholder="smtp.postmarkapp.com"
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    value={smtpForm.port}
+                    onChange={(e) => setSmtpForm({ ...smtpForm, port: e.target.value })}
+                    placeholder="587"
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    value={smtpForm.from}
+                    onChange={(e) => setSmtpForm({ ...smtpForm, from: e.target.value })}
+                    placeholder="Verified Sender Email (e.g. info@gopryce.com)"
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    value={smtpForm.user}
+                    onChange={(e) => setSmtpForm({ ...smtpForm, user: e.target.value })}
+                    placeholder="SMTP User / Postmark Token"
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="password"
+                    value={smtpForm.pass}
+                    onChange={(e) => setSmtpForm({ ...smtpForm, pass: e.target.value })}
+                    placeholder="SMTP Password / Postmark Token"
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingSmtp}
+                    onClick={handleSaveSmtp}
+                    className="bg-pryce-navy hover:bg-pryce-dark text-white font-bold px-4 py-2 rounded-xl disabled:opacity-50"
+                  >
+                    {savingSmtp ? 'Saving & Verifying...' : 'Save & Verify SMTP'}
+                  </button>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-200/70">
                   <input
                     type="email"
                     value={testEmailTo}

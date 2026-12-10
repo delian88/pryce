@@ -533,8 +533,8 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="min-h-screen w-full bg-[#fafcff] flex flex-col">
-      {/* Frosted Full-Width Top Header Bar */}
-      <header className="h-16 sm:h-20 px-4 sm:px-6 lg:px-8 bg-white/90 backdrop-blur-md border-b border-slate-100/90 flex items-center justify-between gap-4 sticky top-0 z-30">
+      {/* Fixed Full-Width Top Header Bar (Desktop & Mobile) */}
+      <header className="fixed top-0 left-0 right-0 h-16 sm:h-20 px-4 sm:px-6 lg:px-8 bg-white/95 backdrop-blur-md border-b border-slate-100/90 flex items-center justify-between gap-4 z-40">
         {/* Left: Animated Brand Logo & Mobile Toggle */}
         <div className="flex items-center space-x-3 shrink-0">
           <button
@@ -630,8 +630,8 @@ export const DashboardPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Full-Screen Split Layout */}
-      <div className="flex-1 flex w-full relative">
+      {/* Main Full-Screen Split Layout (offset for fixed header) */}
+      <div className="flex-1 flex w-full relative pt-16 sm:pt-20">
         {/* Desktop Curved Gradient Royal-Blue Sidebar */}
         <aside className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 bg-gradient-to-b from-[#2563eb] via-[#1d4ed8] to-[#1e3a8a] text-white rounded-tr-[2.25rem] p-6 shadow-xl relative overflow-hidden">
           {/* Subtle decorative ambient blobs inside sidebar */}

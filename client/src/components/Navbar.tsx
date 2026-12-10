@@ -33,38 +33,40 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
 
   return (
     <>
-      {/* Top micro-bar */}
-      <div className="bg-pryce-dark text-slate-300 text-xs py-2 px-4 sm:px-6 lg:px-8 border-b border-white/10 hidden md:block">
-        <div className="w-full max-w-7xl mx-auto flex justify-between items-center gap-4">
-          <div className="flex items-center space-x-3 xl:space-x-6 min-w-0">
-            <span className="flex items-center space-x-2 shrink-0">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>All-in-One MaaS Platform · Integrated 24/7 ShotoraAI Care</span>
-            </span>
-            <span className="text-slate-400 hidden xl:inline">|</span>
-            <span className="hidden xl:inline truncate">KYM-Vetted Marketers · AI Marketing · Commercial ERP</span>
-          </div>
-          <div className="flex items-center space-x-4 xl:space-x-6 shrink-0 text-[11px] xl:text-xs">
-            <a href="tel:+18005827923" className="flex items-center space-x-1.5 hover:text-pryce-cyan transition-colors whitespace-nowrap">
-              <Phone className="w-3.5 h-3.5 text-pryce-cyan shrink-0" />
-              <span>+1 (800) 582-7923</span>
-            </a>
-            <span className="text-slate-400">|</span>
-            <a href="mailto:info@pryceintercontinental.com" className="hover:text-pryce-cyan transition-colors whitespace-nowrap">
-              info@pryceintercontinental.com
-            </a>
+      {/* Fixed Header Container (Desktop & Mobile) */}
+      <div className="fixed top-0 left-0 right-0 z-50 w-full">
+        {/* Top micro-bar */}
+        <div className="bg-pryce-dark text-slate-300 text-xs py-2 px-4 sm:px-6 lg:px-8 border-b border-white/10 hidden md:block">
+          <div className="w-full max-w-7xl mx-auto flex justify-between items-center gap-4">
+            <div className="flex items-center space-x-3 xl:space-x-6 min-w-0">
+              <span className="flex items-center space-x-2 shrink-0">
+                <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>All-in-One MaaS Platform · Integrated 24/7 ShotoraAI Care</span>
+              </span>
+              <span className="text-slate-400 hidden xl:inline">|</span>
+              <span className="hidden xl:inline truncate">KYM-Vetted Marketers · AI Marketing · Commercial ERP</span>
+            </div>
+            <div className="flex items-center space-x-4 xl:space-x-6 shrink-0 text-[11px] xl:text-xs">
+              <a href="tel:+18005827923" className="flex items-center space-x-1.5 hover:text-pryce-cyan transition-colors whitespace-nowrap">
+                <Phone className="w-3.5 h-3.5 text-pryce-cyan shrink-0" />
+                <span>+1 (800) 582-7923</span>
+              </a>
+              <span className="text-slate-400">|</span>
+              <a href="mailto:info@pryceintercontinental.com" className="hover:text-pryce-cyan transition-colors whitespace-nowrap">
+                info@pryceintercontinental.com
+              </a>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Main sticky navigation */}
-      <header
-        className={`sticky top-0 z-50 transition-all duration-300 ${
-          isScrolled
-            ? 'bg-white/95 backdrop-blur-md shadow-soft py-3'
-            : 'bg-white py-4 sm:py-5 border-b border-slate-100'
-        }`}
-      >
+        {/* Main fixed navigation */}
+        <header
+          className={`w-full transition-all duration-300 ${
+            isScrolled
+              ? 'bg-white/95 backdrop-blur-md shadow-soft py-3'
+              : 'bg-white py-3.5 sm:py-4 border-b border-slate-100'
+          }`}
+        >
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-4">
             {/* Animated Logo */}
@@ -341,6 +343,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
           </div>
         )}
       </header>
+      </div>
+      {/* Spacer matching fixed header height on mobile & desktop */}
+      <div className="h-[68px] sm:h-[74px] md:h-[106px] shrink-0" aria-hidden="true" />
     </>
   );
 };

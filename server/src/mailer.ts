@@ -9,17 +9,72 @@ export interface SmtpConfig {
   from: string;
 }
 
-export function getSmtpConfig(): SmtpConfig | null {
-  const host = (process.env.SMTP_HOST || '').trim();
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = (process.env.SMTP_USER || '').trim();
-  const pass = (process.env.SMTP_PASS || '').trim();
-  const from = (process.env.SMTP_FROM || process.env.ADMIN_EMAIL || 'info@gopryce.com').trim();
+let cachedDbSmtp: SmtpConfig | null = null;
 
-  if (!host || !user || !pass) {
-    return null;
+export async function loadSmtpFromDb(): Promise<SmtpConfig | null> {
+  if (!isPostgresActive()) return cachedDbSmtp;
+  try {
+    const res = await getPool()!.query('SELECT value FROM site_settings WHERE key = $1', ['smtp']);
+    if (res.rows.length > 0 && res.rows[0].value) {
+      const v = res.rows[0].value;
+      if (v.host && v.user && v.pass) {
+        cachedDbSmtp = {
+          host: String(v.host).trim(),
+          port: Number(v.port || 587),
+          user: String(v.user).trim(),
+          pass: String(v.pass).trim(),
+          from: String(v.from || 'info@gopryce.com').trim()
+        };
+        return cachedDbSmtp;
+      }
+    }
+  } catch (err) {
+    console.error('[Mailer] Error loading SMTP config from DB:', err);
   }
-  return { host, port, user, pass, from };
+  return cachedDbSmtp;
+}
+
+export async function saveSmtpToDb(cfg: SmtpConfig): Promise<void> {
+  cachedDbSmtp = cfg;
+  if (!isPostgresActive()) return;
+  await getPool()!.query(
+    `INSERT INTO site_settings (key, value, updated_at)
+     VALUES ('smtp', $1, NOW())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+    [JSON.stringify(cfg)]
+  );
+}
+
+export function getSmtpConfig(): SmtpConfig | null {
+  const host = (process.env.SMTP_HOST || process.env.MAIL_HOST || '').trim();
+  const port = Number(process.env.SMTP_PORT || process.env.MAIL_PORT || 587);
+  const user = (
+    process.env.SMTP_USER ||
+    process.env.SMTP_USERNAME ||
+    process.env.MAIL_USER ||
+    process.env.POSTMARK_API_TOKEN ||
+    process.env.POSTMARK_SERVER_TOKEN ||
+    ''
+  ).trim();
+  const pass = (
+    process.env.SMTP_PASS ||
+    process.env.SMTP_PASSWORD ||
+    process.env.MAIL_PASS ||
+    process.env.POSTMARK_API_TOKEN ||
+    process.env.POSTMARK_SERVER_TOKEN ||
+    ''
+  ).trim();
+  const from = (
+    process.env.SMTP_FROM ||
+    process.env.MAIL_FROM ||
+    process.env.ADMIN_EMAIL ||
+    'info@gopryce.com'
+  ).trim();
+
+  if (host && user && pass) {
+    return { host, port, user, pass, from };
+  }
+  return cachedDbSmtp;
 }
 
 export function isSmtpConfigured(): boolean {

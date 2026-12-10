@@ -11,7 +11,7 @@
     @apply scroll-smooth;
     width: 100%;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
     text-size-adjust: 100%;
     -webkit-text-size-adjust: 100%;
   }
@@ -20,7 +20,7 @@
     @apply font-body text-slate-800 bg-white antialiased min-h-screen;
     width: 100%;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
     position: relative;
   }
   

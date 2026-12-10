@@ -14,7 +14,10 @@ import {
   verifyAdminToken
 } from './adminStore.js';
 import {
+  getSmtpConfig,
   isSmtpConfigured,
+  loadSmtpFromDb,
+  saveSmtpToDb,
   sendContactConfirmationEmail,
   sendEmail,
   sendOtpVerificationEmail,
@@ -1056,6 +1059,52 @@ app.patch('/api/admin/payments/:id', requireAdmin, async (req: AuthenticatedRequ
   }
 });
 
+app.get('/api/admin/smtp', requireAdmin, (_req: AuthenticatedRequest, res: Response) => {
+  const cfg = getSmtpConfig();
+  res.json({
+    success: true,
+    configured: Boolean(cfg),
+    smtp: cfg
+      ? { host: cfg.host, port: cfg.port, from: cfg.from, userSet: Boolean(cfg.user) }
+      : { host: 'smtp.postmarkapp.com', port: 587, from: 'info@gopryce.com', userSet: false }
+  });
+});
+
+app.put('/api/admin/smtp', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body || {};
+    const host = String(body.host || '').trim();
+    const port = Number(body.port || 587);
+    const user = String(body.user || '').trim();
+    const pass = String(body.pass || '').trim();
+    const from = String(body.from || 'info@gopryce.com').trim();
+    if (!host || !user || !pass) {
+      res.status(400).json({ success: false, message: 'SMTP host, user, and password are required.' });
+      return;
+    }
+    await saveSmtpToDb({ host, port, user, pass, from });
+    const verify = await verifySmtpConnection();
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: 'SMTP_CONFIG_UPDATED',
+      target: `${host}:${port}`,
+      details: { from, verified: verify.ok, error: verify.error },
+      ipAddress: getClientIp(req)
+    });
+    res.json({
+      success: true,
+      verified: verify.ok,
+      message: verify.ok
+        ? `SMTP saved and verified against ${host}:${port}!`
+        : `SMTP saved, but verification returned: ${verify.error}`
+    });
+  } catch (err) {
+    console.error('[AdminSMTP] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to save SMTP configuration.' });
+  }
+});
+
 app.post('/api/admin/test-email', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   const to = String(req.body?.to || req.admin!.email).trim();
   const verify = await verifySmtpConnection();
@@ -1136,6 +1185,7 @@ function logStartupConfig() {
 async function startServer() {
   logStartupConfig();
   await initDatabase();
+  await loadSmtpFromDb();
   await adminStore.bootstrapDefaults();
   app.listen(PORT, () => {
     log.info(`Listening on http://0.0.0.0:${PORT} (storage: ${isPostgresActive() ? 'PostgreSQL' : 'JSON files'})`);
