@@ -826,21 +826,26 @@ function cleanRecordData(input: unknown, kind?: RecordKind): Record<string, any>
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const out: Record<string, any> = {};
   const isCollateral = kind === 'collateral';
+  const isSocialPost = kind === 'social_post';
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(key)) continue;
     if (typeof value === 'string') {
-      const limit = isCollateral && ['logoUrl', 'bgImage'].includes(key) ? 800_000 : 2000;
+      const limit =
+        (isCollateral && ['logoUrl', 'bgImage'].includes(key)) || (isSocialPost && key === 'videoUrl')
+          ? 1_200_000
+          : 2000;
       out[key] = value.slice(0, limit);
     } else if (typeof value === 'number' || typeof value === 'boolean') {
       out[key] = value;
     } else if (Array.isArray(value)) {
-      if (isCollateral && key === 'images') {
+      if ((isCollateral && key === 'images') || (isSocialPost && key === 'media')) {
         out[key] = value
           .filter((v) => v && typeof v === 'object')
           .slice(0, 12)
           .map((v: any) => ({
             id: String(v.id || '').slice(0, 50),
-            src: String(v.src || '').slice(0, 800_000),
+            type: v.type === 'video' ? 'video' : 'image',
+            src: String(v.src || '').slice(0, 1_200_000),
             caption: String(v.caption || '').slice(0, 200)
           }))
           .filter((v) => Boolean(v.src));

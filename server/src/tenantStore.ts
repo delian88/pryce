@@ -17,7 +17,8 @@ export const RECORD_KINDS = [
   'campaign',
   'email_campaign',
   'collateral',
-  'social_post'
+  'social_post',
+  'social_inbox'
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -35,7 +36,8 @@ export const REQUIRED_FIELDS: Record<RecordKind, string[]> = {
   campaign: ['name'],
   email_campaign: ['subject'],
   collateral: ['title'],
-  social_post: ['platform', 'caption']
+  social_post: ['platform', 'caption'],
+  social_inbox: ['platform', 'author', 'message']
 };
 
 export const PERMISSIONS = [
@@ -68,7 +70,8 @@ export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: strin
   campaign: { read: ['Manage campaigns', 'View dashboard', 'View reports'], write: ['Manage campaigns'] },
   email_campaign: { read: ['Manage campaigns', 'View reports'], write: ['Manage campaigns'] },
   collateral: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
-  social_post: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] }
+  social_post: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
+  social_inbox: { read: ['Manage campaigns', 'Handle enquiries', 'View dashboard'], write: ['Manage campaigns', 'Handle enquiries'] }
 };
 
 export interface EmployeeContext {
@@ -440,6 +443,8 @@ export class TenantStore {
     const activities = by('activity');
     const social = by('social');
     const hubCampaigns = by('campaign');
+    const socialPosts = by('social_post');
+    const socialInbox = by('social_inbox');
     const ws = company.workspace;
 
     const dateOf = (r: TenantRecord) => {
@@ -617,6 +622,26 @@ export class TenantStore {
         title: `${pendingApprovalCampaigns.length} campaign(s) awaiting approval`,
         detail: str(pendingApprovalCampaigns[0].data.name),
         link: '/dashboard/marketing-tools'
+      });
+    }
+    const pendingSocialPosts = socialPosts.filter((p) => str(p.data.status) === 'Pending Approval');
+    const unreadSocialInbox = socialInbox.filter((m) => (str(m.data.status) || 'Unread') === 'Unread');
+    if (pendingSocialPosts.length) {
+      notifications.push({
+        id: 'social-pending',
+        severity: 'warning',
+        title: `${pendingSocialPosts.length} social post(s) awaiting approval`,
+        detail: str(pendingSocialPosts[0].data.platform) + ' — ' + str(pendingSocialPosts[0].data.caption).slice(0, 60),
+        link: '/dashboard/marketing-tools/social'
+      });
+    }
+    if (unreadSocialInbox.length) {
+      notifications.push({
+        id: 'social-inbox',
+        severity: 'info',
+        title: `${unreadSocialInbox.length} unread social inbox message(s)`,
+        detail: `${str(unreadSocialInbox[0].data.platform)}: ${str(unreadSocialInbox[0].data.author)}`,
+        link: '/dashboard/marketing-tools/social'
       });
     }
     if (!profile.registrationNumber || !profile.industry) {

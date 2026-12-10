@@ -6,13 +6,11 @@ import {
   FileImage,
   Share2,
   Send,
-  Copy,
   Trash2,
-  Wand2,
-  Calendar
 } from 'lucide-react';
 import { CampaignHub } from './CampaignHub';
 import { CollateralStudio } from './CollateralStudio';
+import { SocialMediaHub } from './SocialMediaHub';
 import { tenantFetch, useTenantRecords } from '../../lib/tenantApi';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -21,7 +19,7 @@ const HUB_TABS = [
   { id: 'campaigns', label: '4.1 Campaigns', to: '/dashboard/marketing-tools', icon: <Megaphone className="w-3.5 h-3.5" /> },
   { id: 'email', label: '4.2 Email Engine', to: '/dashboard/marketing-tools/email', icon: <Mail className="w-3.5 h-3.5" /> },
   { id: 'collateral', label: '4.3 E-Brochures & E-Flyers', to: '/dashboard/marketing-tools/collateral', icon: <FileImage className="w-3.5 h-3.5" /> },
-  { id: 'social', label: '4.4 AI Social & Digital', to: '/dashboard/marketing-tools/social', icon: <Share2 className="w-3.5 h-3.5" /> }
+  { id: 'social', label: '4.4 Social Media Management', to: '/dashboard/marketing-tools/social', icon: <Share2 className="w-3.5 h-3.5" /> }
 ];
 
 const inputCls =
@@ -268,207 +266,6 @@ const EmailMarketingSection: React.FC = () => {
   );
 };
 
-/* ----------------------- 4.4 AI SOCIAL & DIGITAL PLANNER ----------------------- */
-const AiSocialPlannerSection: React.FC = () => {
-  const { company } = useAuth();
-  const toast = useToast();
-  const { records, loading, reload } = useTenantRecords('social_post');
-
-  const [platform, setPlatform] = useState('Instagram');
-  const [topic, setTopic] = useState('');
-  const [tone, setTone] = useState('Persuasive & Bold');
-  const [caption, setCaption] = useState('');
-  const [scheduledDate, setScheduledDate] = useState(new Date().toISOString().slice(0, 10));
-  const [status, setStatus] = useState('Scheduled');
-  const [saving, setSaving] = useState(false);
-
-  const generateCopy = () => {
-    const brand = company?.companyName || 'Our Brand';
-    const subject = topic.trim() || 'our latest product & offer';
-    const hooks: Record<string, string> = {
-      'Persuasive & Bold': `Ready to transform how you experience ${subject}? 🚀`,
-      'Friendly & Warm': `Good news! We built ${subject} with you in mind 💙`,
-      'Executive & B2B': `Driving measurable results with ${subject} at ${brand}.`
-    };
-    const body = `${hooks[tone] || hooks['Persuasive & Bold']}\n\nAt ${brand}, we deliver reliable quality, fast turnaround, and dedicated support tailored for our customers.\n\n👉 Send us a message today or click the link in bio to get started.\n\n#${brand.replace(/[^a-zA-Z0-9]/g, '')} #MarketingGrowth #${platform.replace(/[^a-zA-Z0-9]/g, '')} #Pryce`;
-    setCaption(body);
-    toast.success('AI campaign caption drafted!');
-  };
-
-  const handleSavePost = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    const r = await tenantFetch('/records/social_post', {
-      method: 'POST',
-      body: { platform, topic, caption, scheduledDate, status }
-    });
-    setSaving(false);
-    if (r.ok) {
-      toast.success('Social post added to your content calendar.');
-      setTopic('');
-      setCaption('');
-      await reload();
-    } else {
-      toast.error(r.data.message || 'Unable to save social post.');
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      <form onSubmit={handleSavePost} className="bg-white rounded-3xl border border-slate-200/70 shadow-soft p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-black font-display text-pryce-navy">AI Digital &amp; Social Media Planner</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Generate on-brand captions and schedule posts across all connected social channels.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={generateCopy}
-            className="inline-flex items-center space-x-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs px-4 py-2 rounded-full"
-          >
-            <Wand2 className="w-3.5 h-3.5" />
-            <span>Generate AI Caption</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Platform</label>
-            <select value={platform} onChange={(e) => setPlatform(e.target.value)} className={inputCls}>
-              {['Instagram', 'Facebook', 'LinkedIn', 'X (Twitter)', 'TikTok', 'WhatsApp Business'].map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-bold text-slate-600 mb-1">Product / Promo Topic</label>
-            <input
-              placeholder="e.g. Weekend 15% discount on wholesale orders"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Brand Tone</label>
-            <select value={tone} onChange={(e) => setTone(e.target.value)} className={inputCls}>
-              <option>Persuasive &amp; Bold</option>
-              <option>Friendly &amp; Warm</option>
-              <option>Executive &amp; B2B</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold text-slate-600 mb-1">Post Caption &amp; Hashtags *</label>
-          <textarea
-            required
-            rows={4}
-            placeholder="Write your caption or click 'Generate AI Caption' above..."
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            className={inputCls}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Schedule Date</label>
-            <input type="date" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} className={inputCls} />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Status</label>
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className={inputCls}>
-              <option>Draft</option>
-              <option>Scheduled</option>
-              <option>Published</option>
-            </select>
-          </div>
-          <div className="flex justify-end gap-2">
-            {caption && (
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(caption);
-                  toast.success('Caption copied!');
-                }}
-                className="inline-flex items-center space-x-1 px-3.5 py-2 rounded-full border border-slate-200 text-xs font-bold text-slate-600"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>Copy</span>
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={saving}
-              className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs px-5 py-2.5 rounded-full"
-            >
-              {saving ? 'Saving...' : 'Schedule Post'}
-            </button>
-          </div>
-        </div>
-      </form>
-
-      {/* Content Calendar */}
-      <div className="bg-white rounded-3xl border border-slate-200/70 shadow-soft p-5 sm:p-6 space-y-3">
-        <h3 className="text-base font-black font-display text-pryce-navy">Social Content Calendar</h3>
-        {loading ? (
-          <div className="h-20 bg-slate-50 rounded-2xl animate-pulse" />
-        ) : records.length === 0 ? (
-          <p className="text-xs text-slate-400 py-3">No social media posts scheduled yet.</p>
-        ) : (
-          <div className="space-y-3">
-            {records.map((r) => (
-              <div key={r.id} className="rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1d4ed8]">{r.data.platform}</span>
-                    <span className="inline-flex items-center space-x-1 text-slate-400">
-                      <Calendar className="w-3.5 h-3.5" />
-                      <span>{r.data.scheduledDate || '—'}</span>
-                    </span>
-                    <span className="font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                      {r.data.status || 'Scheduled'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-700 whitespace-pre-line">{r.data.caption}</p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(String(r.data.caption || ''));
-                      toast.success('Copied to clipboard.');
-                    }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563eb] hover:bg-blue-50"
-                    title="Copy caption"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await tenantFetch(`/records/social_post/${r.id}`, { method: 'DELETE' });
-                      toast.success('Post deleted.');
-                      await reload();
-                    }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                    title="Delete post"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
 /* ----------------------- MAIN MARKETING HUB WRAPPER ----------------------- */
 export const MarketingHubTabs: React.FC<{
   sub?: string;
@@ -499,7 +296,7 @@ export const MarketingHubTabs: React.FC<{
       {active === 'campaigns' && <CampaignHub marketers={marketers} searchQuery={searchQuery} />}
       {active === 'email' && <EmailMarketingSection />}
       {active === 'collateral' && <CollateralStudio />}
-      {active === 'social' && <AiSocialPlannerSection />}
+      {active === 'social' && <SocialMediaHub />}
     </div>
   );
 };
