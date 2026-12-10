@@ -13,7 +13,8 @@ export const RECORD_KINDS = [
   'department',
   'employee',
   'role',
-  'social'
+  'social',
+  'campaign'
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -27,7 +28,8 @@ export const REQUIRED_FIELDS: Record<RecordKind, string[]> = {
   department: ['name'],
   employee: ['name'],
   role: ['name'],
-  social: ['platform']
+  social: ['platform'],
+  campaign: ['name']
 };
 
 export const PERMISSIONS = [
@@ -56,7 +58,8 @@ export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: strin
   department: { read: ['Manage settings', 'Manage employees'], write: ['Manage settings'] },
   employee: { read: ['Manage employees'], write: ['Manage employees'] },
   role: { read: ['Manage employees', 'Manage settings'], write: [] },
-  social: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] }
+  social: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
+  campaign: { read: ['Manage campaigns', 'View dashboard', 'View reports'], write: ['Manage campaigns'] }
 };
 
 export interface EmployeeContext {
@@ -427,6 +430,7 @@ export class TenantStore {
     const tasks = by('task');
     const activities = by('activity');
     const social = by('social');
+    const hubCampaigns = by('campaign');
     const ws = company.workspace;
 
     const dateOf = (r: TenantRecord) => {
@@ -465,7 +469,11 @@ export class TenantStore {
       value: ws.leads.filter((l) => l.stage === stage).reduce((s, l) => s + (l.value || 0), 0)
     }));
 
-    const activeCampaigns = ws.campaigns.filter((c) => c.status === 'Active').length;
+    const activeCampaigns =
+      ws.campaigns.filter((c) => c.status === 'Active').length +
+      hubCampaigns.filter((c) => str(c.data.status) === 'Active').length;
+    const totalCampaigns = ws.campaigns.length + hubCampaigns.length;
+    const pendingApprovalCampaigns = hubCampaigns.filter((c) => str(c.data.status) === 'Pending Approval');
 
     const followers = social.reduce((s, r) => s + num(r.data.followers), 0);
     const engagementVals = social.map((r) => num(r.data.engagement)).filter((v) => v > 0);
@@ -593,6 +601,15 @@ export class TenantStore {
         link: '/dashboard/recruitment-kym'
       });
     }
+    if (pendingApprovalCampaigns.length) {
+      notifications.push({
+        id: 'campaigns-pending',
+        severity: 'warning',
+        title: `${pendingApprovalCampaigns.length} campaign(s) awaiting approval`,
+        detail: str(pendingApprovalCampaigns[0].data.name),
+        link: '/dashboard/marketing-tools'
+      });
+    }
     if (!profile.registrationNumber || !profile.industry) {
       notifications.push({
         id: 'profile',
@@ -617,7 +634,11 @@ export class TenantStore {
         stages: leadStages,
         customers: customerSet.size
       },
-      campaigns: { active: activeCampaigns, total: ws.campaigns.length },
+      campaigns: {
+        active: activeCampaigns,
+        total: totalCampaigns,
+        pendingApproval: pendingApprovalCampaigns.length
+      },
       social: socialPerformance,
       teamActivities: activities.slice(0, 8).map((r) => ({
         id: r.id,
@@ -650,7 +671,7 @@ export class TenantStore {
         usage: {
           marketers: ws.marketers.length,
           leads: ws.leads.length,
-          campaigns: ws.campaigns.length,
+          campaigns: totalCampaigns,
           inventoryItems: ws.inventory.length,
           employees: by('employee').length,
           branches: by('branch').length
