@@ -822,14 +822,50 @@ function parseRecordKind(raw: unknown): RecordKind | null {
   return (RECORD_KINDS as readonly string[]).includes(k) ? (k as RecordKind) : null;
 }
 
-function cleanRecordData(input: unknown): Record<string, any> | null {
+function cleanRecordData(input: unknown, kind?: RecordKind): Record<string, any> | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const out: Record<string, any> = {};
+  const isCollateral = kind === 'collateral';
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(key)) continue;
-    if (typeof value === 'string') out[key] = value.slice(0, 2000);
-    else if (typeof value === 'number' || typeof value === 'boolean') out[key] = value;
-    else if (Array.isArray(value)) out[key] = value.filter((v) => typeof v === 'string').slice(0, 50).map((v) => String(v).slice(0, 100));
+    if (typeof value === 'string') {
+      const limit = isCollateral && ['logoUrl', 'bgImage'].includes(key) ? 800_000 : 2000;
+      out[key] = value.slice(0, limit);
+    } else if (typeof value === 'number' || typeof value === 'boolean') {
+      out[key] = value;
+    } else if (Array.isArray(value)) {
+      if (isCollateral && key === 'images') {
+        out[key] = value
+          .filter((v) => v && typeof v === 'object')
+          .slice(0, 12)
+          .map((v: any) => ({
+            id: String(v.id || '').slice(0, 50),
+            src: String(v.src || '').slice(0, 800_000),
+            caption: String(v.caption || '').slice(0, 200)
+          }))
+          .filter((v) => Boolean(v.src));
+      } else if (isCollateral && key === 'extraTexts') {
+        out[key] = value
+          .filter((v) => v && typeof v === 'object')
+          .slice(0, 20)
+          .map((v: any) => ({
+            id: String(v.id || '').slice(0, 50),
+            text: String(v.text || '').slice(0, 500),
+            size: Number(v.size) || 16,
+            color: String(v.color || '#ffffff').slice(0, 30),
+            bg: String(v.bg || '').slice(0, 30),
+            bold: Boolean(v.bold),
+            italic: Boolean(v.italic),
+            uppercase: Boolean(v.uppercase),
+            align: ['left', 'center', 'right'].includes(v.align) ? v.align : 'left'
+          }));
+      } else {
+        out[key] = value
+          .filter((v) => typeof v === 'string')
+          .slice(0, 50)
+          .map((v) => String(v).slice(0, 100));
+      }
+    }
   }
   return out;
 }
@@ -953,7 +989,7 @@ app.post('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedRequ
   }
   if (!assertKindPermission(req, res, kind, 'write')) return;
   const password = kind === 'employee' && typeof req.body?.password === 'string' ? req.body.password : '';
-  const data = cleanRecordData(kind === 'employee' ? { ...req.body, password: undefined } : req.body);
+  const data = cleanRecordData(kind === 'employee' ? { ...req.body, password: undefined } : req.body, kind);
   if (!data) {
     res.status(400).json({ success: false, message: 'Invalid record data.' });
     return;
@@ -1000,7 +1036,7 @@ app.put('/api/tenant/records/:kind/:id', requireAuth, async (req: AuthenticatedR
   }
   if (!assertKindPermission(req, res, kind, 'write')) return;
   const password = kind === 'employee' && typeof req.body?.password === 'string' ? req.body.password : '';
-  const data = cleanRecordData(kind === 'employee' ? { ...req.body, password: undefined } : req.body);
+  const data = cleanRecordData(kind === 'employee' ? { ...req.body, password: undefined } : req.body, kind);
   if (!data) {
     res.status(400).json({ success: false, message: 'Invalid request.' });
     return;

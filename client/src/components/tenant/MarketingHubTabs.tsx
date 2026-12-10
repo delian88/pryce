@@ -6,14 +6,13 @@ import {
   FileImage,
   Share2,
   Send,
-  Printer,
   Copy,
   Trash2,
-  Plus,
   Wand2,
   Calendar
 } from 'lucide-react';
 import { CampaignHub } from './CampaignHub';
+import { CollateralStudio } from './CollateralStudio';
 import { tenantFetch, useTenantRecords } from '../../lib/tenantApi';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -269,228 +268,6 @@ const EmailMarketingSection: React.FC = () => {
   );
 };
 
-/* ----------------------- 4.3 E-BROCHURE & E-FLYER STUDIO ----------------------- */
-const CollateralStudioSection: React.FC = () => {
-  const { company } = useAuth();
-  const toast = useToast();
-  const { records, loading, reload } = useTenantRecords('collateral');
-
-  const [type, setType] = useState<'E-Flyer' | 'E-Brochure'>('E-Flyer');
-  const [title, setTitle] = useState('');
-  const [badge, setBadge] = useState('LIMITED OFFER');
-  const [headline, setHeadline] = useState('');
-  const [highlights, setHighlights] = useState('');
-  const [ctaText, setCtaText] = useState('Order Today');
-  const [contactLine, setContactLine] = useState(company?.phone || company?.email || '');
-  const [accent, setAccent] = useState('#2563eb');
-  const [saving, setSaving] = useState(false);
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    const r = await tenantFetch('/records/collateral', {
-      method: 'POST',
-      body: {
-        type,
-        title: title.trim(),
-        badge: badge.trim(),
-        headline: headline.trim(),
-        highlights: highlights.trim(),
-        ctaText: ctaText.trim(),
-        contactLine: contactLine.trim(),
-        accent
-      }
-    });
-    setSaving(false);
-    if (r.ok) {
-      toast.success(`${type} saved to your collateral library.`);
-      await reload();
-    } else {
-      toast.error(r.data.message || 'Unable to save collateral.');
-    }
-  };
-
-  const loadAsset = (d: Record<string, any>) => {
-    setType(d.type === 'E-Brochure' ? 'E-Brochure' : 'E-Flyer');
-    setTitle(String(d.title || ''));
-    setBadge(String(d.badge || ''));
-    setHeadline(String(d.headline || ''));
-    setHighlights(String(d.highlights || ''));
-    setCtaText(String(d.ctaText || ''));
-    setContactLine(String(d.contactLine || ''));
-    setAccent(String(d.accent || '#2563eb'));
-    toast.info('Loaded into preview studio.');
-  };
-
-  const bulletList = highlights
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <form onSubmit={handleSave} className="bg-white rounded-3xl border border-slate-200/70 shadow-soft p-5 sm:p-6 space-y-3.5">
-          <div>
-            <h2 className="text-lg font-black font-display text-pryce-navy">E-Brochure &amp; E-Flyer Studio</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Design shareable digital flyers and brochures for WhatsApp, email, and field marketers.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Format</label>
-              <select value={type} onChange={(e) => setType(e.target.value as any)} className={inputCls}>
-                <option value="E-Flyer">E-Flyer</option>
-                <option value="E-Brochure">E-Brochure</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Brand Accent Color</label>
-              <div className="flex items-center gap-2">
-                <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="w-10 h-9 rounded-lg border border-slate-200" />
-                <input value={accent} onChange={(e) => setAccent(e.target.value)} className={inputCls} />
-              </div>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Asset Title *</label>
-              <input required placeholder="e.g. Festive Promo Flyer" value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Offer Badge</label>
-              <input placeholder="e.g. 25% OFF THIS WEEK" value={badge} onChange={(e) => setBadge(e.target.value)} className={inputCls} />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Main Headline</label>
-            <input placeholder="e.g. Upgrade Your Business Operations in 48 Hours" value={headline} onChange={(e) => setHeadline(e.target.value)} className={inputCls} />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Key Benefits / Features (one per line)</label>
-            <textarea rows={4} placeholder={"Free nationwide delivery\n24/7 customer support\nFlexible installment plans"} value={highlights} onChange={(e) => setHighlights(e.target.value)} className={inputCls} />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Call-to-Action</label>
-              <input value={ctaText} onChange={(e) => setCtaText(e.target.value)} className={inputCls} />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Contact / WhatsApp Line</label>
-              <input value={contactLine} onChange={(e) => setContactLine(e.target.value)} className={inputCls} />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print / PDF</span>
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center space-x-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs px-5 py-2.5 rounded-full"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{saving ? 'Saving...' : `Save ${type}`}</span>
-            </button>
-          </div>
-        </form>
-
-        {/* Live Visual Flyer / Brochure Card */}
-        <div className="bg-slate-50 rounded-3xl border border-slate-200/70 p-5 sm:p-6 flex flex-col justify-between space-y-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live {type} Preview</div>
-          <div
-            className="rounded-3xl p-7 text-white shadow-xl flex flex-col justify-between min-h-[360px]"
-            style={{ background: `linear-gradient(145deg, ${accent}, #0f172a)` }}
-          >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-widest opacity-85">
-                  {company?.companyName || 'Your Brand'}
-                </span>
-                {badge && (
-                  <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-white/20 backdrop-blur-xs">
-                    {badge}
-                  </span>
-                )}
-              </div>
-              <h3 className="text-2xl sm:text-3xl font-black font-display leading-tight">
-                {headline || title || 'Your Campaign Headline Goes Here'}
-              </h3>
-              {bulletList.length > 0 && (
-                <ul className="space-y-2 pt-2 text-sm text-white/90">
-                  {bulletList.map((b, idx) => (
-                    <li key={idx} className="flex items-start space-x-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0" />
-                      <span>{b}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="pt-6 mt-6 border-t border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span className="inline-block bg-white text-slate-900 font-black text-xs px-5 py-2.5 rounded-full text-center">
-                {ctaText || 'Contact Us Today'}
-              </span>
-              <span className="text-xs font-semibold text-white/85">{contactLine}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Saved Library */}
-      <div className="bg-white rounded-3xl border border-slate-200/70 shadow-soft p-5 sm:p-6 space-y-3">
-        <h3 className="text-base font-black font-display text-pryce-navy">Saved E-Brochures &amp; E-Flyers</h3>
-        {loading ? (
-          <div className="h-20 bg-slate-50 rounded-2xl animate-pulse" />
-        ) : records.length === 0 ? (
-          <p className="text-xs text-slate-400 py-3">No saved flyers or brochures yet.</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {records.map((r) => (
-              <div key={r.id} className="rounded-2xl border border-slate-200 p-4 flex flex-col justify-between space-y-3">
-                <div>
-                  <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1d4ed8]">
-                    {r.data.type || 'E-Flyer'}
-                  </span>
-                  <div className="font-bold text-sm text-pryce-navy mt-1.5">{r.data.title}</div>
-                  <div className="text-xs text-slate-500 mt-0.5 line-clamp-2">{r.data.headline}</div>
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => loadAsset(r.data)}
-                    className="text-xs font-bold text-[#2563eb] hover:underline"
-                  >
-                    Open in Studio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await tenantFetch(`/records/collateral/${r.id}`, { method: 'DELETE' });
-                      toast.success('Deleted.');
-                      await reload();
-                    }}
-                    className="text-xs text-rose-600 hover:underline"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
 /* ----------------------- 4.4 AI SOCIAL & DIGITAL PLANNER ----------------------- */
 const AiSocialPlannerSection: React.FC = () => {
   const { company } = useAuth();
@@ -721,7 +498,7 @@ export const MarketingHubTabs: React.FC<{
 
       {active === 'campaigns' && <CampaignHub marketers={marketers} searchQuery={searchQuery} />}
       {active === 'email' && <EmailMarketingSection />}
-      {active === 'collateral' && <CollateralStudioSection />}
+      {active === 'collateral' && <CollateralStudio />}
       {active === 'social' && <AiSocialPlannerSection />}
     </div>
   );
