@@ -107,8 +107,18 @@ interface AuthContextValue {
   access: AccessState | null;
   token: string | null;
   loading: boolean;
-  register: (input: RegisterInput) => Promise<{ ok: boolean; message?: string }>;
-  login: (email: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  register: (input: RegisterInput) => Promise<{
+    ok: boolean;
+    requiresVerification?: boolean;
+    email?: string;
+    message?: string;
+  }>;
+  verifyOtp: (email: string, otp: string) => Promise<{ ok: boolean; message?: string }>;
+  resendOtp: (email: string) => Promise<{ ok: boolean; message?: string }>;
+  login: (
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; requiresVerification?: boolean; email?: string; message?: string }>;
   logout: () => void;
   activateSubscription: (
     tier: 'growth' | 'scale' | 'enterprise',
@@ -191,6 +201,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!res.ok || !data.success) {
         return { ok: false, message: data.message || 'Registration failed.' };
       }
+      if (data.requiresVerification) {
+        return {
+          ok: true,
+          requiresVerification: true,
+          email: data.email || input.email,
+          message: data.message
+        };
+      }
       localStorage.setItem(TOKEN_KEY, data.token);
       setToken(data.token);
       setCompany(data.company);
@@ -198,6 +216,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { ok: true, message: data.message };
     } catch {
       return { ok: false, message: 'Unable to reach registration server. Please try again.' };
+    }
+  };
+
+  const verifyOtp = async (email: string, otp: string) => {
+    try {
+      const res = await fetch('/api/auth/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { ok: false, message: data.message || 'Invalid verification code.' };
+      }
+      localStorage.setItem(TOKEN_KEY, data.token);
+      setToken(data.token);
+      setCompany(data.company);
+      setAccess(data.access);
+      return { ok: true, message: data.message };
+    } catch {
+      return { ok: false, message: 'Unable to reach verification server. Please try again.' };
+    }
+  };
+
+  const resendOtp = async (email: string) => {
+    try {
+      const res = await fetch('/api/auth/resend-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { ok: false, message: data.message || 'Could not resend verification code.' };
+      }
+      return { ok: true, message: data.message };
+    } catch {
+      return { ok: false, message: 'Network error resending verification code.' };
     }
   };
 
@@ -210,7 +266,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        return { ok: false, message: data.message || 'Invalid credentials.' };
+        return {
+          ok: false,
+          requiresVerification: Boolean(data.requiresVerification),
+          email: data.email || email,
+          message: data.message || 'Invalid credentials.'
+        };
       }
       localStorage.setItem(TOKEN_KEY, data.token);
       setToken(data.token);
@@ -282,6 +343,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         loading,
         register,
+        verifyOtp,
+        resendOtp,
         login,
         logout,
         activateSubscription,

@@ -18,9 +18,14 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 export const RegisterPage: React.FC = () => {
-  const { register, company } = useAuth();
+  const { register, verifyOtp, resendOtp, company } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+
+  const [step, setStep] = useState<'register' | 'otp'>('register');
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [resending, setResending] = useState(false);
 
   const [formData, setFormData] = useState({
     companyName: '',
@@ -68,12 +73,51 @@ export const RegisterPage: React.FC = () => {
     setSubmitting(false);
 
     if (result.ok) {
-      toast.success('Company registered! Your 7-day full-access trial is active.');
-      navigate('/dashboard');
+      if (result.requiresVerification) {
+        setPendingEmail(result.email || formData.email);
+        setStep('otp');
+        toast.success(result.message || '6-digit verification OTP sent to your email!');
+      } else {
+        toast.success('Company registered! Your 7-day full-access trial is active.');
+        navigate('/dashboard');
+      }
     } else {
       const msg = result.message || 'Registration failed.';
       setError(msg);
       toast.error(msg);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      const msg = 'Please enter the 6-digit numeric OTP from your email.';
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+    setSubmitting(true);
+    const res = await verifyOtp(pendingEmail, otpCode.trim());
+    setSubmitting(false);
+    if (res.ok) {
+      toast.success(res.message || 'Email verified! Welcome to Pryce.');
+      navigate('/dashboard');
+    } else {
+      const msg = res.message || 'Invalid verification code.';
+      setError(msg);
+      toast.error(msg);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setResending(true);
+    const res = await resendOtp(pendingEmail);
+    setResending(false);
+    if (res.ok) {
+      toast.success(res.message || 'New verification code sent!');
+    } else {
+      toast.error(res.message || 'Could not resend OTP.');
     }
   };
 
@@ -134,11 +178,74 @@ export const RegisterPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Right: Registration Form */}
+          {/* Right: Registration Form OR 6-Digit OTP Verification */}
           <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-10 border border-slate-200/80 shadow-card">
-            <h2 className="text-2xl font-black font-display text-pryce-navy mb-1">
-              Create Company Account
-            </h2>
+            {step === 'otp' ? (
+              <div className="space-y-6">
+                <div className="space-y-2">
+                  <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-50 text-xs font-bold text-[#2563eb]">
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Email Verification Required</span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black font-display text-pryce-navy">
+                    Enter 6-Digit Verification OTP
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    We sent a 6-digit verification code to{' '}
+                    <span className="font-bold text-pryce-navy">{pendingEmail}</span>. Enter it below to verify your email, receive your Welcome Email, and launch your 7-day trial dashboard.
+                  </p>
+                </div>
+
+                {error && (
+                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium">
+                    {error}
+                  </div>
+                )}
+
+                <form onSubmit={handleVerifyOtp} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      6-Digit Verification Code *
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="000000"
+                      className="w-full text-center tracking-[0.6em] text-2xl sm:text-3xl font-black font-mono text-pryce-navy py-4 px-4 border-2 border-slate-200 focus:border-[#2563eb] rounded-2xl focus:outline-none bg-slate-50 focus:bg-white transition-all"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting || otpCode.length !== 6}
+                    className="w-full inline-flex items-center justify-center space-x-2 bg-gradient-to-r from-pryce-navy to-pryce-blue hover:from-pryce-dark hover:to-blue-700 text-white font-bold text-sm sm:text-base py-3.5 px-6 rounded-xl shadow-md transition-all disabled:opacity-50"
+                  >
+                    <span>{submitting ? 'Verifying Code...' : 'Verify Email & Open Dashboard'}</span>
+                    {!submitting && <ArrowRight className="w-4 h-4 text-pryce-cyan" />}
+                  </button>
+                </form>
+
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
+                  <span>Didn’t receive the email? Check spam or resend:</span>
+                  <button
+                    type="button"
+                    disabled={resending}
+                    onClick={handleResendOtp}
+                    className="font-bold text-[#2563eb] hover:underline disabled:opacity-50"
+                  >
+                    {resending ? 'Sending new OTP...' : 'Resend 6-Digit OTP'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <h2 className="text-2xl font-black font-display text-pryce-navy mb-1">
+                  Create Company Account
+                </h2>
             <p className="text-xs sm:text-sm text-slate-500 mb-6">
               Already registered?{' '}
               <Link to="/login" className="text-pryce-blue font-bold hover:underline">
@@ -309,6 +416,8 @@ export const RegisterPage: React.FC = () => {
                 {!submitting && <ArrowRight className="w-4 h-4 text-pryce-cyan" />}
               </button>
             </form>
+              </>
+            )}
           </div>
         </div>
       </div>

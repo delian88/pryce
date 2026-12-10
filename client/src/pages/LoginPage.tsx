@@ -5,13 +5,16 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 export const LoginPage: React.FC = () => {
-  const { login, company } = useAuth();
+  const { login, verifyOtp, resendOtp, company } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [needsOtp, setNeedsOtp] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -32,11 +35,39 @@ export const LoginPage: React.FC = () => {
     if (result.ok) {
       toast.success('Welcome back! Signed in to your workspace.');
       navigate('/dashboard');
+    } else if (result.requiresVerification) {
+      setNeedsOtp(true);
+      setError(result.message || 'Please verify your email with the 6-digit OTP.');
+      toast.info('Please verify your email with the 6-digit OTP sent to your inbox.');
     } else {
       const msg = result.message || 'Invalid email or password.';
       setError(msg);
       toast.error(msg);
     }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    const res = await verifyOtp(email, otpCode.trim());
+    setSubmitting(false);
+    if (res.ok) {
+      toast.success(res.message || 'Email verified! Welcome to Pryce.');
+      navigate('/dashboard');
+    } else {
+      const msg = res.message || 'Invalid verification code.';
+      setError(msg);
+      toast.error(msg);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setResending(true);
+    const res = await resendOtp(email);
+    setResending(false);
+    if (res.ok) toast.success(res.message || 'New 6-digit OTP sent!');
+    else toast.error(res.message || 'Could not resend OTP.');
   };
 
   return (
@@ -65,7 +96,53 @@ export const LoginPage: React.FC = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {needsOtp ? (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  6-Digit Verification OTP for {email}
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="000000"
+                  className="w-full text-center tracking-[0.5em] text-2xl font-black font-mono text-pryce-navy py-3.5 px-4 border-2 border-slate-200 focus:border-pryce-blue rounded-xl focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting || otpCode.length !== 6}
+                className="w-full inline-flex items-center justify-center space-x-2 bg-gradient-to-r from-pryce-navy to-pryce-blue text-white font-bold text-sm py-3.5 px-6 rounded-xl shadow-md disabled:opacity-50"
+              >
+                <span>{submitting ? 'Verifying...' : 'Verify OTP & Sign In'}</span>
+                {!submitting && <ArrowRight className="w-4 h-4 text-pryce-cyan" />}
+              </button>
+
+              <div className="flex items-center justify-between text-xs pt-1">
+                <button
+                  type="button"
+                  onClick={() => setNeedsOtp(false)}
+                  className="text-slate-500 hover:underline"
+                >
+                  ← Back to Login
+                </button>
+                <button
+                  type="button"
+                  disabled={resending}
+                  onClick={handleResendOtp}
+                  className="font-bold text-pryce-blue hover:underline disabled:opacity-50"
+                >
+                  {resending ? 'Sending...' : 'Resend OTP'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Work Email
@@ -118,6 +195,7 @@ export const LoginPage: React.FC = () => {
               {!submitting && <ArrowRight className="w-4 h-4 text-pryce-cyan" />}
             </button>
           </form>
+          )}
 
           <div className="mt-6 pt-6 border-t border-slate-100 text-center space-y-3">
             <p className="text-xs sm:text-sm text-slate-600">

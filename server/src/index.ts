@@ -17,6 +17,7 @@ import {
   isSmtpConfigured,
   sendContactConfirmationEmail,
   sendEmail,
+  sendOtpVerificationEmail,
   sendSubscriptionActivatedEmail,
   sendWelcomeEmail,
   verifySmtpConnection
@@ -348,9 +349,7 @@ app.post('/api/auth/register', async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const company = await companyStore.create(parsed.data);
-    const token = createAuthToken(company.id, company.email);
-    const access = computeAccessState(company);
+    const { company, otpCode } = await companyStore.create(parsed.data);
 
     await saveSubmission('company_registration', {
       companyId: company.id,
@@ -363,12 +362,72 @@ app.post('/api/auth/register', async (req: Request, res: Response): Promise<void
     await adminStore.logAudit({
       actorType: 'company',
       actorEmail: company.email,
-      action: 'COMPANY_REGISTERED',
+      action: 'COMPANY_REGISTERED_OTP_SENT',
       target: company.companyName,
       details: { companyId: company.id, industry: company.industry },
       ipAddress: getClientIp(req)
     });
 
+    const emailResult = await sendOtpVerificationEmail({
+      to: company.email,
+      contactName: company.contactName,
+      companyName: company.companyName,
+      otpCode
+    });
+
+    res.status(201).json({
+      success: true,
+      requiresVerification: true,
+      email: company.email,
+      companyName: company.companyName,
+      emailSent: emailResult.ok,
+      message: emailResult.ok
+        ? `We sent a 6-digit verification code to ${company.email}. Enter it below to verify your account.`
+        : `Account created! Enter the 6-digit verification code sent to ${company.email}.`
+    });
+  } catch (err) {
+    console.error('[Register] Error:', err);
+    res.status(500).json({ success: false, message: 'Registration failed. Please try again.' });
+  }
+});
+
+app.post('/api/auth/verify-otp', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const otp = String(req.body?.otp || '').trim();
+    if (!email || !/^\d{6}$/.test(otp)) {
+      res.status(400).json({ success: false, message: 'Please enter a valid 6-digit verification code.' });
+      return;
+    }
+
+    const result = await companyStore.verifyEmailOtp(email, otp);
+    if (!result.ok || !result.company) {
+      await adminStore.logAudit({
+        actorType: 'company',
+        actorEmail: email,
+        action: 'EMAIL_OTP_FAILED',
+        target: email,
+        details: { reason: result.reason },
+        ipAddress: getClientIp(req)
+      });
+      res.status(400).json({ success: false, message: result.reason || 'Verification failed.' });
+      return;
+    }
+
+    const company = result.company;
+    const token = createAuthToken(company.id, company.email);
+    const access = computeAccessState(company);
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: company.email,
+      action: 'EMAIL_VERIFIED',
+      target: company.companyName,
+      details: { companyId: company.id },
+      ipAddress: getClientIp(req)
+    });
+
+    // Send branded HTML Welcome Email upon OTP verification
     sendWelcomeEmail({
       to: company.email,
       contactName: company.contactName,
@@ -376,16 +435,56 @@ app.post('/api/auth/register', async (req: Request, res: Response): Promise<void
       trialEndsAt: company.trialEndsAt
     }).catch(() => {});
 
-    res.status(201).json({
+    res.json({
       success: true,
-      message: 'Company registered! Your 7-day full-access trial for all 6 modules is now active.',
+      message: 'Email verified! Your 7-day full-access trial is active and your welcome email has been sent.',
       token,
       company: sanitizeCompany(company),
       access
     });
   } catch (err) {
-    console.error('[Register] Error:', err);
-    res.status(500).json({ success: false, message: 'Registration failed. Please try again.' });
+    console.error('[VerifyOTP] Error:', err);
+    res.status(500).json({ success: false, message: 'Could not verify code. Please try again.' });
+  }
+});
+
+app.post('/api/auth/resend-otp', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (!email) {
+      res.status(400).json({ success: false, message: 'Email address is required.' });
+      return;
+    }
+
+    const result = await companyStore.regenerateEmailOtp(email);
+    if (!result.ok || !result.company || !result.otpCode) {
+      res.status(400).json({ success: false, message: result.reason || 'Unable to resend OTP.' });
+      return;
+    }
+
+    const emailResult = await sendOtpVerificationEmail({
+      to: result.company.email,
+      contactName: result.company.contactName,
+      companyName: result.company.companyName,
+      otpCode: result.otpCode
+    });
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: result.company.email,
+      action: 'EMAIL_OTP_RESENT',
+      target: result.company.companyName,
+      details: { emailSent: emailResult.ok },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({
+      success: true,
+      message: `A fresh 6-digit verification code has been sent to ${result.company.email}.`
+    });
+  } catch (err) {
+    console.error('[ResendOTP] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to resend verification code.' });
   }
 });
 
@@ -433,6 +532,16 @@ app.post('/api/auth/login', async (req: Request, res: Response): Promise<void> =
       res.status(401).json({
         success: false,
         message: 'Incorrect password. Please try again.'
+      });
+      return;
+    }
+
+    if (company.emailVerified === false) {
+      res.status(403).json({
+        success: false,
+        requiresVerification: true,
+        email: company.email,
+        message: 'Please verify your email with the 6-digit OTP sent to your inbox.'
       });
       return;
     }

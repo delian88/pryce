@@ -83,6 +83,9 @@ export interface CompanyRecord {
   phone?: string;
   industry?: string;
   passwordHash: string;
+  emailVerified: boolean;
+  otpCodeHash?: string | null;
+  otpExpiresAt?: string | null;
   createdAt: string;
   trialEndsAt: string;
   subscriptionStatus: 'trial' | 'active';
@@ -223,8 +226,12 @@ export function createInitialWorkspace(): CompanyRecord['workspace'] {
   };
 }
 
+export function generateOtpCode(): string {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
 export function sanitizeCompany(company: CompanyRecord) {
-  const { passwordHash: _removed, ...safe } = company;
+  const { passwordHash: _removed, otpCodeHash: _otpRemoved, ...safe } = company;
   return safe;
 }
 
@@ -291,6 +298,9 @@ export class CompanyStore {
       phone: row.phone || undefined,
       industry: row.industry || undefined,
       passwordHash: row.password_hash,
+      emailVerified: row.email_verified !== undefined ? Boolean(row.email_verified) : true,
+      otpCodeHash: row.otp_code_hash || null,
+      otpExpiresAt: row.otp_expires_at ? new Date(row.otp_expires_at).toISOString() : null,
       createdAt: new Date(row.created_at).toISOString(),
       trialEndsAt: new Date(row.trial_ends_at).toISOString(),
       subscriptionStatus: row.subscription_status,
@@ -386,19 +396,22 @@ export class CompanyStore {
     phone?: string;
     industry?: string;
     password: string;
-  }): Promise<CompanyRecord> {
+  }): Promise<{ company: CompanyRecord; otpCode: string }> {
     const now = Date.now();
     const id = `comp_${now}_${Math.random().toString(36).substring(2, 7)}`;
     const createdAt = new Date(now).toISOString();
     const trialEndsAt = new Date(now + TRIAL_DURATION_MS).toISOString();
     const passwordHash = hashPassword(input.password);
     const normalizedEmail = input.email.trim().toLowerCase();
+    const otpCode = generateOtpCode();
+    const otpCodeHash = hashPassword(otpCode);
+    const otpExpiresAt = new Date(now + 15 * 60 * 1000).toISOString();
 
     if (isPostgresActive()) {
       const pool = getPool()!;
       await pool.query(
-        `INSERT INTO companies (id, company_name, contact_name, email, phone, industry, password_hash, created_at, trial_ends_at, subscription_status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'trial')`,
+        `INSERT INTO companies (id, company_name, contact_name, email, phone, industry, password_hash, email_verified, otp_code_hash, otp_expires_at, created_at, trial_ends_at, subscription_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE, $8, $9, $10, $11, 'trial')`,
         [
           id,
           input.companyName.trim(),
@@ -407,6 +420,8 @@ export class CompanyStore {
           input.phone?.trim() || null,
           input.industry?.trim() || null,
           passwordHash,
+          otpCodeHash,
+          otpExpiresAt,
           createdAt,
           trialEndsAt
         ]
@@ -417,7 +432,7 @@ export class CompanyStore {
          ON CONFLICT (company_id) DO NOTHING`,
         [id]
       );
-      return (await this.findById(id))!;
+      return { company: (await this.findById(id))!, otpCode };
     }
 
     const list = this.readAllJson();
@@ -429,6 +444,9 @@ export class CompanyStore {
       phone: input.phone?.trim(),
       industry: input.industry?.trim(),
       passwordHash,
+      emailVerified: false,
+      otpCodeHash,
+      otpExpiresAt,
       createdAt,
       trialEndsAt,
       subscriptionStatus: 'trial',
@@ -439,7 +457,79 @@ export class CompanyStore {
     };
     list.unshift(record);
     this.writeAllJson(list);
-    return record;
+    return { company: record, otpCode };
+  }
+
+  async verifyEmailOtp(
+    email: string,
+    otp: string
+  ): Promise<{ ok: boolean; reason?: string; company?: CompanyRecord }> {
+    const company = await this.findByEmail(email);
+    if (!company) {
+      return { ok: false, reason: 'No company account found for this email.' };
+    }
+    if (company.emailVerified) {
+      return { ok: true, company };
+    }
+    if (!company.otpCodeHash || !company.otpExpiresAt) {
+      return { ok: false, reason: 'No active verification code. Please request a new OTP.' };
+    }
+    if (Date.now() > Date.parse(company.otpExpiresAt)) {
+      return { ok: false, reason: 'Verification code has expired. Please click Resend OTP.' };
+    }
+    if (!verifyPassword(otp.trim(), company.otpCodeHash)) {
+      return { ok: false, reason: 'Invalid 6-digit verification code. Please try again.' };
+    }
+
+    if (isPostgresActive()) {
+      await getPool()!.query(
+        `UPDATE companies SET email_verified = TRUE, otp_code_hash = NULL, otp_expires_at = NULL WHERE id = $1`,
+        [company.id]
+      );
+      const refreshed = (await this.findById(company.id))!;
+      return { ok: true, company: refreshed };
+    }
+
+    const list = this.readAllJson();
+    const idx = list.findIndex((c) => c.id === company.id);
+    if (idx !== -1) {
+      list[idx] = { ...list[idx], emailVerified: true, otpCodeHash: null, otpExpiresAt: null };
+      this.writeAllJson(list);
+      return { ok: true, company: list[idx] };
+    }
+    return { ok: false, reason: 'Company account not found.' };
+  }
+
+  async regenerateEmailOtp(
+    email: string
+  ): Promise<{ ok: boolean; reason?: string; company?: CompanyRecord; otpCode?: string }> {
+    const company = await this.findByEmail(email);
+    if (!company) {
+      return { ok: false, reason: 'No company account found for this email.' };
+    }
+    if (company.emailVerified) {
+      return { ok: false, reason: 'This email is already verified. Please log in.' };
+    }
+    const otpCode = generateOtpCode();
+    const otpCodeHash = hashPassword(otpCode);
+    const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+    if (isPostgresActive()) {
+      await getPool()!.query(
+        `UPDATE companies SET otp_code_hash = $2, otp_expires_at = $3 WHERE id = $1`,
+        [company.id, otpCodeHash, otpExpiresAt]
+      );
+      return { ok: true, company: (await this.findById(company.id))!, otpCode };
+    }
+
+    const list = this.readAllJson();
+    const idx = list.findIndex((c) => c.id === company.id);
+    if (idx !== -1) {
+      list[idx] = { ...list[idx], otpCodeHash, otpExpiresAt };
+      this.writeAllJson(list);
+      return { ok: true, company: list[idx], otpCode };
+    }
+    return { ok: false, reason: 'Company account not found.' };
   }
 
   async activateSubscription(

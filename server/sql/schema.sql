@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS companies (
   phone TEXT,
   industry TEXT,
   password_hash TEXT NOT NULL,
+  email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  otp_code_hash TEXT,
+  otp_expires_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   trial_ends_at TIMESTAMPTZ NOT NULL,
   subscription_status TEXT NOT NULL DEFAULT 'trial',
@@ -16,6 +19,10 @@ CREATE TABLE IF NOT EXISTS companies (
   billing_cycle TEXT,
   subscribed_at TIMESTAMPTZ
 );
+
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS otp_code_hash TEXT;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS marketers (
   id TEXT PRIMARY KEY,

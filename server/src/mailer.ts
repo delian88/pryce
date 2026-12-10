@@ -131,6 +131,53 @@ export async function sendEmail(opts: {
   }
 }
 
+export async function sendOtpVerificationEmail(params: {
+  to: string;
+  contactName: string;
+  companyName: string;
+  otpCode: string;
+}) {
+  const subject = `${params.otpCode} is your Pryce verification code`;
+  const text = `Hi ${params.contactName},\n\nThank you for registering ${params.companyName} on Pryce Intercontinental Services Ltd.\n\nYour 6-digit email verification code is: ${params.otpCode}\n\nThis code expires in 15 minutes. Enter it on the verification screen to activate your 7-day full-access trial.\n\nIf you did not request this, you can safely ignore this email.\n\n— Pryce Security & Onboarding`;
+  const html = `
+    <!doctype html>
+    <html>
+      <body style="margin:0;padding:24px;background-color:#f4f7fc;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
+        <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 10px 30px rgba(39,41,115,0.08);">
+          <div style="background:linear-gradient(135deg,#1b1d52 0%,#272973 55%,#2563eb 100%);padding:32px 28px;color:#ffffff;text-align:center;">
+            <div style="font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#7dd3fc;margin-bottom:8px;">
+              Pryce Intercontinental Services Ltd
+            </div>
+            <h1 style="margin:0;font-size:24px;line-height:1.3;">Verify Your Work Email</h1>
+            <p style="margin:8px 0 0;font-size:13px;color:#dbeafe;">One quick step to unlock your 7-day full-access workspace</p>
+          </div>
+          <div style="padding:32px 28px;">
+            <p style="margin:0 0 14px;font-size:15px;">Hi <strong>${params.contactName}</strong>,</p>
+            <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#475569;">
+              Thanks for registering <strong>${params.companyName}</strong> on Pryce. Enter the 6-digit verification code below to confirm your email address and activate your 7-day trial across all 6 platform modules:
+            </p>
+            <div style="background:#f0f6ff;border:2px dashed #2563eb;border-radius:16px;padding:22px;text-align:center;margin:24px 0;">
+              <div style="font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:1.5px;color:#1d4ed8;margin-bottom:8px;">
+                Verification Code (Expires in 15 mins)
+              </div>
+              <div style="font-size:36px;font-weight:900;letter-spacing:10px;color:#272973;font-family:'Courier New',monospace;">
+                ${params.otpCode}
+              </div>
+            </div>
+            <p style="margin:0;font-size:12px;color:#64748b;line-height:1.6;">
+              If you did not create a company account on <strong>gopryce.com</strong>, please ignore this email.
+            </p>
+          </div>
+          <div style="background:#f8fafc;padding:18px 28px;border-top:1px solid #e2e8f0;text-align:center;font-size:11px;color:#94a3b8;">
+            &copy; ${new Date().getFullYear()} Pryce Intercontinental Services Ltd · All-in-One Marketing, Sales &amp; ShotoraAI Platform
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+  return sendEmail({ to: params.to, subject, text, html, template: 'email_otp_verification' });
+}
+
 export async function sendWelcomeEmail(params: {
   to: string;
   contactName: string;
