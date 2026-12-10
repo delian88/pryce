@@ -7,7 +7,7 @@ import { useToast } from '../context/ToastContext';
 import { AnimatedLogo } from './AnimatedLogo';
 
 interface NavbarProps {
-  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
+  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'weekly' | 'monthly' | 'annual' }) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {

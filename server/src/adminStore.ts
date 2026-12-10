@@ -26,6 +26,7 @@ export interface PackageRecord {
   badge?: string;
   teamSize: string;
   tagline: string;
+  weeklyPrice: number;
   monthlyPrice: number;
   annualPrice: number;
   currency: string;
@@ -58,7 +59,7 @@ export interface PaymentRecord {
   companyId: string | null;
   companyName: string;
   tier: string;
-  billingCycle: 'monthly' | 'annual';
+  billingCycle: 'weekly' | 'monthly' | 'annual';
   amount: number;
   currency: string;
   status: 'Paid' | 'Pending' | 'Failed' | 'Refunded';
@@ -106,8 +107,9 @@ export const DEFAULT_PACKAGES: Omit<PackageRecord, 'updatedAt'>[] = [
     teamSize: '1 to 5 Vetted Marketers',
     tagline:
       'Launch structured B2B & B2C outreach without building an internal department. Ideal for SMEs, startups, and regional businesses.',
-    monthlyPrice: 0,
-    annualPrice: 0,
+    weeklyPrice: 45000,
+    monthlyPrice: 150000,
+    annualPrice: 1530000,
     currency: 'NGN',
     features: [
       'KYM Background Checks & Digital Marketer ID',
@@ -126,8 +128,9 @@ export const DEFAULT_PACKAGES: Omit<PackageRecord, 'updatedAt'>[] = [
     teamSize: '6 to 25 Vetted Marketers',
     tagline:
       'Full-funnel AI marketing, live inventory & product movement tracking, and omnichannel ShotoraAI voice & WhatsApp support.',
-    monthlyPrice: 0,
-    annualPrice: 0,
+    weeklyPrice: 110000,
+    monthlyPrice: 380000,
+    annualPrice: 3876000,
     currency: 'NGN',
     features: [
       'Full KYM Dossier, Branded QR ID & Bi-weekly Coaching',
@@ -145,8 +148,9 @@ export const DEFAULT_PACKAGES: Omit<PackageRecord, 'updatedAt'>[] = [
     teamSize: '25+ Vetted Marketers',
     tagline:
       'High-volume omnichannel automation, multi-warehouse stock governance, and custom banking integrations.',
-    monthlyPrice: 0,
-    annualPrice: 0,
+    weeklyPrice: 260000,
+    monthlyPrice: 900000,
+    annualPrice: 9180000,
     currency: 'NGN',
     features: [
       'Multi-region Headhunting, Enhanced KYM & Pryce Academy',
@@ -286,8 +290,8 @@ export class AdminStore {
         for (const p of DEFAULT_PACKAGES) {
           await pool.query(
             `INSERT INTO subscription_packages
-             (id, slug, name, badge, team_size, tagline, monthly_price, annual_price, currency, features, is_active, sort_order, updated_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+             (id, slug, name, badge, team_size, tagline, weekly_price, monthly_price, annual_price, currency, features, is_active, sort_order, updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
              ON CONFLICT (slug) DO NOTHING`,
             [
               p.id,
@@ -296,6 +300,7 @@ export class AdminStore {
               p.badge || null,
               p.teamSize,
               p.tagline,
+              p.weeklyPrice,
               p.monthlyPrice,
               p.annualPrice,
               p.currency,
@@ -304,6 +309,20 @@ export class AdminStore {
               p.sortOrder,
               nowIso
             ]
+          );
+        }
+      } else {
+        // Backfill default weekly/monthly/annual prices for seeded packages that still have 0 prices
+        for (const p of DEFAULT_PACKAGES) {
+          await pool.query(
+            `UPDATE subscription_packages
+             SET weekly_price = CASE WHEN weekly_price = 0 THEN $2 ELSE weekly_price END,
+                 monthly_price = CASE WHEN monthly_price = 0 THEN $3 ELSE monthly_price END,
+                 annual_price = CASE WHEN annual_price = 0 THEN $4 ELSE annual_price END,
+                 currency = CASE WHEN monthly_price = 0 AND annual_price = 0 THEN $5 ELSE currency END,
+                 updated_at = $6
+             WHERE slug = $1 AND (weekly_price = 0 OR monthly_price = 0 OR annual_price = 0)`,
+            [p.slug, p.weeklyPrice, p.monthlyPrice, p.annualPrice, p.currency, nowIso]
           );
         }
       }
@@ -461,9 +480,10 @@ export class AdminStore {
         badge: r.badge || undefined,
         teamSize: r.team_size,
         tagline: r.tagline,
+        weeklyPrice: Number(r.weekly_price) || 0,
         monthlyPrice: Number(r.monthly_price) || 0,
         annualPrice: Number(r.annual_price) || 0,
-        currency: r.currency || 'USD',
+        currency: r.currency || 'NGN',
         features: Array.isArray(r.features) ? r.features : [],
         isActive: Boolean(r.is_active),
         sortOrder: Number(r.sort_order) || 0,
@@ -486,6 +506,7 @@ export class AdminStore {
       badge: input.badge?.trim() || undefined,
       teamSize: input.teamSize?.trim() || 'Custom Team Size',
       tagline: input.tagline?.trim() || '',
+      weeklyPrice: Number(input.weeklyPrice) || 0,
       monthlyPrice: Number(input.monthlyPrice) || 0,
       annualPrice: Number(input.annualPrice) || 0,
       currency: input.currency || 'NGN',
@@ -498,14 +519,15 @@ export class AdminStore {
     if (isPostgresActive()) {
       await getPool()!.query(
         `INSERT INTO subscription_packages
-         (id, slug, name, badge, team_size, tagline, monthly_price, annual_price, currency, features, is_active, sort_order, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         (id, slug, name, badge, team_size, tagline, weekly_price, monthly_price, annual_price, currency, features, is_active, sort_order, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
          ON CONFLICT (id) DO UPDATE SET
            slug = EXCLUDED.slug,
            name = EXCLUDED.name,
            badge = EXCLUDED.badge,
            team_size = EXCLUDED.team_size,
            tagline = EXCLUDED.tagline,
+           weekly_price = EXCLUDED.weekly_price,
            monthly_price = EXCLUDED.monthly_price,
            annual_price = EXCLUDED.annual_price,
            currency = EXCLUDED.currency,
@@ -520,6 +542,7 @@ export class AdminStore {
           record.badge || null,
           record.teamSize,
           record.tagline,
+          record.weeklyPrice,
           record.monthlyPrice,
           record.annualPrice,
           record.currency,
@@ -574,7 +597,7 @@ export class AdminStore {
     companyId?: string | null;
     companyName: string;
     tier: string;
-    billingCycle?: 'monthly' | 'annual';
+    billingCycle?: 'weekly' | 'monthly' | 'annual';
     amount: number;
     currency?: string;
     status?: 'Paid' | 'Pending' | 'Failed' | 'Refunded';

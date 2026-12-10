@@ -26,6 +26,7 @@ export interface LivePackage {
   badge?: string;
   teamSize: string;
   tagline: string;
+  weeklyPrice: number;
   monthlyPrice: number;
   annualPrice: number;
   currency: string;

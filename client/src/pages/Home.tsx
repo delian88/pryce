@@ -8,7 +8,7 @@ import { ContactSection } from '../components/ContactSection';
 import { ArticlesSection } from '../components/ArticlesSection';
 
 interface HomeProps {
-  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
+  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'weekly' | 'monthly' | 'annual' }) => void;
 }
 
 export const Home: React.FC<HomeProps> = ({ onOpenEvaluation }) => {

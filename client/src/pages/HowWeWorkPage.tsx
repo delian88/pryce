@@ -16,7 +16,7 @@ import {
 } from '../data/content';
 
 interface HowWeWorkPageProps {
-  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
+  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'weekly' | 'monthly' | 'annual' }) => void;
 }
 
 export const HowWeWorkPage: React.FC<HowWeWorkPageProps> = ({ onOpenEvaluation }) => {

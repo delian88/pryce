@@ -15,7 +15,7 @@ import {
 import { subscriptionPillars, aboutContent } from '../data/content';
 
 interface SubscriptionPillarsProps {
-  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
+  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'weekly' | 'monthly' | 'annual' }) => void;
 }
 
 const pillarIcons: Record<string, React.ReactNode> = {

@@ -193,14 +193,17 @@ CREATE TABLE IF NOT EXISTS subscription_packages (
   badge TEXT,
   team_size TEXT NOT NULL,
   tagline TEXT NOT NULL,
+  weekly_price NUMERIC(14, 2) NOT NULL DEFAULT 0,
   monthly_price NUMERIC(14, 2) NOT NULL DEFAULT 0,
   annual_price NUMERIC(14, 2) NOT NULL DEFAULT 0,
-  currency TEXT NOT NULL DEFAULT 'USD',
+  currency TEXT NOT NULL DEFAULT 'NGN',
   features JSONB NOT NULL DEFAULT '[]'::jsonb,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   sort_order INTEGER NOT NULL DEFAULT 0,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE subscription_packages ADD COLUMN IF NOT EXISTS weekly_price NUMERIC(14, 2) NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS site_settings (
   key TEXT PRIMARY KEY,

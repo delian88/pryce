@@ -101,7 +101,7 @@ const SIDEBAR_ITEMS: SidebarModule[] = [
 
 export const DashboardPage: React.FC = () => {
   const { company, access, loading, logout, activateSubscription, mutateWorkspace } = useAuth();
-  const { settings, formatCurrency } = useSiteConfig();
+  const { settings, packages: livePackages, formatCurrency } = useSiteConfig();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -112,7 +112,7 @@ export const DashboardPage: React.FC = () => {
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showStatusInfo, setShowStatusInfo] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'growth' | 'scale' | 'enterprise'>('scale');
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
+  const [billingCycle, setBillingCycle] = useState<'weekly' | 'monthly' | 'annual'>('monthly');
   const [submitting, setSubmitting] = useState(false);
 
   const [createTarget, setCreateTarget] = useState<ModuleId>('recruitment-kym');
@@ -1538,7 +1538,16 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               <div className="p-6 space-y-4">
-                <div className="flex gap-2 p-1 bg-slate-100 rounded-full">
+                <div className="flex gap-1.5 p-1 bg-slate-100 rounded-full">
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle('weekly')}
+                    className={`flex-1 py-2 text-xs font-bold rounded-full transition-colors ${
+                      billingCycle === 'weekly' ? 'bg-[#2563eb] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    Weekly
+                  </button>
                   <button
                     type="button"
                     onClick={() => setBillingCycle('monthly')}
@@ -1555,29 +1564,62 @@ export const DashboardPage: React.FC = () => {
                       billingCycle === 'annual' ? 'bg-[#2563eb] text-white' : 'text-slate-600'
                     }`}
                   >
-                    Annual (Save 15%)
+                    Yearly (-15%)
                   </button>
                 </div>
 
                 <div className="space-y-2.5">
                   {[
-                    { id: 'growth' as const, name: 'Pryce Growth (1–5 Marketers)', desc: 'All 6 modules + ShotoraAI Web Chat' },
-                    { id: 'scale' as const, name: 'Pryce Scale (6–25 Marketers)', desc: 'Full ERP + ShotoraAI Phone, WhatsApp & Web Chat' },
-                    { id: 'enterprise' as const, name: 'Pryce Enterprise (25+ Marketers)', desc: 'Multi-warehouse stock, treasury rails & Enterprise ShotoraAI' }
-                  ].map((tier) => (
-                    <motion.button
-                      key={tier.id}
-                      type="button"
-                      whileHover={{ scale: 1.01 }}
-                      onClick={() => setSelectedTier(tier.id)}
-                      className={`w-full text-left p-4 rounded-2xl border-2 transition-all ${
-                        selectedTier === tier.id ? 'border-[#2563eb] bg-blue-50/50' : 'border-slate-200'
-                      }`}
-                    >
-                      <div className="font-bold text-sm text-pryce-navy">{tier.name}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">{tier.desc}</div>
-                    </motion.button>
-                  ))}
+                    {
+                      id: 'growth' as const,
+                      name: 'Pryce Growth (1–5 Marketers)',
+                      desc: 'All 6 modules + ShotoraAI Web Chat',
+                      fb: { weekly: 45000, monthly: 150000, annual: 1530000 }
+                    },
+                    {
+                      id: 'scale' as const,
+                      name: 'Pryce Scale (6–25 Marketers)',
+                      desc: 'Full ERP + ShotoraAI Phone, WhatsApp & Web Chat',
+                      fb: { weekly: 110000, monthly: 380000, annual: 3876000 }
+                    },
+                    {
+                      id: 'enterprise' as const,
+                      name: 'Pryce Enterprise (25+ Marketers)',
+                      desc: 'Multi-warehouse stock, treasury rails & Enterprise ShotoraAI',
+                      fb: { weekly: 260000, monthly: 900000, annual: 9180000 }
+                    }
+                  ].map((tier) => {
+                    const livePkg = livePackages.find((p) => p.slug === tier.id);
+                    const price =
+                      billingCycle === 'weekly'
+                        ? livePkg?.weeklyPrice || tier.fb.weekly
+                        : billingCycle === 'annual'
+                          ? livePkg?.annualPrice || tier.fb.annual
+                          : livePkg?.monthlyPrice || tier.fb.monthly;
+                    const suffix = billingCycle === 'weekly' ? '/wk' : billingCycle === 'annual' ? '/yr' : '/mo';
+                    return (
+                      <motion.button
+                        key={tier.id}
+                        type="button"
+                        whileHover={{ scale: 1.01 }}
+                        onClick={() => setSelectedTier(tier.id)}
+                        className={`w-full text-left p-4 rounded-2xl border-2 transition-all flex items-center justify-between gap-3 ${
+                          selectedTier === tier.id ? 'border-[#2563eb] bg-blue-50/50' : 'border-slate-200'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-bold text-sm text-pryce-navy">{tier.name}</div>
+                          <div className="text-xs text-slate-500 mt-0.5">{tier.desc}</div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-black text-sm text-[#2563eb]">
+                            {formatCurrency(price, livePkg?.currency)}
+                          </div>
+                          <div className="text-[10px] font-semibold text-slate-400">{suffix}</div>
+                        </div>
+                      </motion.button>
+                    );
+                  })}
                 </div>
 
                 <div className="flex justify-end space-x-2 pt-2">

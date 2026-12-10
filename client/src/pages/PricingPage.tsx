@@ -18,12 +18,18 @@ import {
 import { useSiteConfig } from '../context/SiteConfigContext';
 
 interface PricingPageProps {
-  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
+  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'weekly' | 'monthly' | 'annual' }) => void;
 }
+
+const FALLBACK_PRICES: Record<'growth' | 'scale' | 'enterprise', { weekly: number; monthly: number; annual: number }> = {
+  growth: { weekly: 45000, monthly: 150000, annual: 1530000 },
+  scale: { weekly: 110000, monthly: 380000, annual: 3876000 },
+  enterprise: { weekly: 260000, monthly: 900000, annual: 9180000 }
+};
 
 export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEvaluation }) => {
   const { packages: livePackages, formatCurrency } = useSiteConfig();
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
+  const [billingCycle, setBillingCycle] = useState<'weekly' | 'monthly' | 'annual'>('monthly');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
@@ -56,39 +62,52 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEvaluation }) =>
               Replace scattered recruitment fees, disconnected marketing software, inventory spreadsheets, and call center overhead with one unified subscription. Choose the Pryce plan that fits your team size, channels, and growth stage.
             </p>
 
-            {/* Monthly / Annual Billing Toggle */}
+            {/* Weekly / Monthly / Yearly Billing Toggle */}
             <div className="pt-4 flex flex-col items-center space-y-3">
-              <div className="inline-flex items-center p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+              <div className="inline-flex flex-wrap items-center justify-center gap-1 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('weekly')}
+                  className={`px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                    billingCycle === 'weekly'
+                      ? 'bg-pryce-navy text-white shadow-sm'
+                      : 'text-slate-600 hover:text-pryce-navy'
+                  }`}
+                >
+                  Weekly
+                </button>
                 <button
                   type="button"
                   onClick={() => setBillingCycle('monthly')}
-                  className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                  className={`px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
                     billingCycle === 'monthly'
                       ? 'bg-pryce-navy text-white shadow-sm'
                       : 'text-slate-600 hover:text-pryce-navy'
                   }`}
                 >
-                  Monthly Billing
+                  Monthly
                 </button>
                 <button
                   type="button"
                   onClick={() => setBillingCycle('annual')}
-                  className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center space-x-2 ${
+                  className={`px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center space-x-2 ${
                     billingCycle === 'annual'
                       ? 'bg-pryce-navy text-white shadow-sm'
                       : 'text-slate-600 hover:text-pryce-navy'
                   }`}
                 >
-                  <span>Annual Billing</span>
+                  <span>Yearly</span>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500 text-white font-bold">
                     Save 15%
                   </span>
                 </button>
               </div>
               <p className="text-xs text-slate-500">
-                {billingCycle === 'annual'
-                  ? 'Annual billing saves up to 15% on Monthly Platform & AI Base Fees.'
-                  : 'Switch to Annual Billing to save up to 15% on Platform Base Fees.'}
+                {billingCycle === 'weekly'
+                  ? 'Flexible weekly billing for rapid product launches and short-term campaigns.'
+                  : billingCycle === 'annual'
+                    ? 'Yearly billing saves 15% compared to standard monthly subscriptions.'
+                    : 'Switch to Yearly Billing to save 15%, or choose Weekly for flexible short-term campaigns.'}
               </p>
             </div>
           </div>
@@ -154,11 +173,18 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEvaluation }) =>
                   {/* Pricing Component Box (live from Admin packages & currency) */}
                   {(() => {
                     const livePkg = livePackages.find((p) => p.slug === tier.id);
-                    const price = livePkg
-                      ? billingCycle === 'annual'
-                        ? livePkg.annualPrice
-                        : livePkg.monthlyPrice
-                      : 0;
+                    const fb = FALLBACK_PRICES[tier.id];
+                    const weeklyPrice = livePkg && livePkg.weeklyPrice > 0 ? livePkg.weeklyPrice : fb.weekly;
+                    const monthlyPrice = livePkg && livePkg.monthlyPrice > 0 ? livePkg.monthlyPrice : fb.monthly;
+                    const annualPrice = livePkg && livePkg.annualPrice > 0 ? livePkg.annualPrice : fb.annual;
+                    const activePrice =
+                      billingCycle === 'weekly'
+                        ? weeklyPrice
+                        : billingCycle === 'annual'
+                          ? annualPrice
+                          : monthlyPrice;
+                    const cycleSuffix =
+                      billingCycle === 'weekly' ? 'week' : billingCycle === 'annual' ? 'year' : 'month';
                     return (
                       <div
                         className={`p-4 rounded-2xl mb-6 ${
@@ -168,22 +194,43 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEvaluation }) =>
                         }`}
                       >
                         <div
-                          className={`text-base sm:text-xl font-black font-display ${
+                          className={`text-xl sm:text-2xl font-black font-display ${
                             tier.popular ? 'text-white' : 'text-pryce-navy'
                           }`}
                         >
-                          {price > 0
-                            ? `${formatCurrency(price, livePkg?.currency)} / ${
-                                billingCycle === 'annual' ? 'year' : 'month'
-                              }`
-                            : 'Custom Proposal Quote'}
+                          {formatCurrency(activePrice, livePkg?.currency)}
+                          <span className={`text-xs sm:text-sm font-semibold ml-1 ${tier.popular ? 'text-cyan-200' : 'text-slate-500'}`}>
+                            / {cycleSuffix}
+                          </span>
                         </div>
                         <div
-                          className={`text-xs font-semibold mt-0.5 ${
+                          className={`text-[11px] font-semibold mt-1 ${
                             tier.popular ? 'text-cyan-200' : 'text-pryce-blue'
                           }`}
                         >
-                          {tier.monthlyLabel} ({billingCycle === 'annual' ? 'Annual · Up to 15% Off Base' : 'Monthly'})
+                          {billingCycle === 'weekly'
+                            ? 'Flexible Weekly Plan'
+                            : billingCycle === 'annual'
+                              ? 'Yearly Plan · Save 15%'
+                              : 'Standard Monthly Plan'}
+                        </div>
+                        <div
+                          className={`mt-2.5 pt-2.5 border-t grid grid-cols-3 gap-1.5 text-[10px] ${
+                            tier.popular ? 'border-white/10 text-slate-200' : 'border-slate-100 text-slate-500'
+                          }`}
+                        >
+                          <div>
+                            <div className="opacity-75">Weekly</div>
+                            <div className="font-bold">{formatCurrency(weeklyPrice, livePkg?.currency)}</div>
+                          </div>
+                          <div>
+                            <div className="opacity-75">Monthly</div>
+                            <div className="font-bold">{formatCurrency(monthlyPrice, livePkg?.currency)}</div>
+                          </div>
+                          <div>
+                            <div className="opacity-75">Yearly</div>
+                            <div className="font-bold">{formatCurrency(annualPrice, livePkg?.currency)}</div>
+                          </div>
                         </div>
                       </div>
                     );

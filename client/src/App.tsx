@@ -38,12 +38,12 @@ function AppShell() {
   const [isEvaluationOpen, setIsEvaluationOpen] = useState(false);
   const [modalPreset, setModalPreset] = useState<{
     tier?: string;
-    billingCycle?: 'monthly' | 'annual';
+    billingCycle?: 'weekly' | 'monthly' | 'annual';
   }>({});
 
   const handleOpenEvaluation = (preset?: {
     tier?: string;
-    billingCycle?: 'monthly' | 'annual';
+    billingCycle?: 'weekly' | 'monthly' | 'annual';
   }) => {
     setModalPreset(preset || {});
     setIsEvaluationOpen(true);

@@ -6,7 +6,7 @@ import { heroContent } from '../data/content';
 import { useSiteConfig } from '../context/SiteConfigContext';
 
 interface HeroProps {
-  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
+  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'weekly' | 'monthly' | 'annual' }) => void;
 }
 
 export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {

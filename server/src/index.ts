@@ -189,7 +189,7 @@ const subscribeSchema = z.object({
   workEmail: z.string().email('Valid work email required'),
   companyName: z.string().min(2, 'Company name is required'),
   subscriptionTier: z.string().default('Pryce Scale (6–25 Marketers)'),
-  billingCycle: z.enum(['monthly', 'annual']).default('monthly'),
+  billingCycle: z.enum(['weekly', 'monthly', 'annual']).default('monthly'),
   marketerCount: z.string().optional(),
   primaryFocus: z.string().optional(),
   notes: z.string().optional()
@@ -215,7 +215,7 @@ const loginSchema = z.object({
 
 const activateSubscriptionSchema = z.object({
   tier: z.enum(['growth', 'scale', 'enterprise']),
-  billingCycle: z.enum(['monthly', 'annual']).default('monthly')
+  billingCycle: z.enum(['weekly', 'monthly', 'annual']).default('monthly')
 });
 
 // Routes
@@ -627,9 +627,11 @@ app.post('/api/dashboard/subscribe', requireAuth, async (req: AuthenticatedReque
     const packages = await adminStore.listPackages();
     const matchedPkg = packages.find((p) => p.slug === parsed.data.tier);
     const amount = matchedPkg
-      ? parsed.data.billingCycle === 'annual'
-        ? matchedPkg.annualPrice
-        : matchedPkg.monthlyPrice
+      ? parsed.data.billingCycle === 'weekly'
+        ? matchedPkg.weeklyPrice
+        : parsed.data.billingCycle === 'annual'
+          ? matchedPkg.annualPrice
+          : matchedPkg.monthlyPrice
       : 0;
 
     await adminStore.createPayment({
@@ -935,7 +937,13 @@ app.post('/api/admin/packages', requireAdmin, async (req: AuthenticatedRequest, 
       actorEmail: req.admin!.email,
       action: body.id ? 'PACKAGE_UPDATED' : 'PACKAGE_CREATED',
       target: pkg.name,
-      details: { id: pkg.id, monthlyPrice: pkg.monthlyPrice, annualPrice: pkg.annualPrice, currency: pkg.currency },
+      details: {
+        id: pkg.id,
+        weeklyPrice: pkg.weeklyPrice,
+        monthlyPrice: pkg.monthlyPrice,
+        annualPrice: pkg.annualPrice,
+        currency: pkg.currency
+      },
       ipAddress: getClientIp(req)
     });
     res.status(201).json({ success: true, package: pkg });

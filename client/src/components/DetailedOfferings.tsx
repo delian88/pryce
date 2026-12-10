@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 interface DetailedOfferingsProps {
-  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'monthly' | 'annual' }) => void;
+  onOpenEvaluation: (preset?: { tier?: string; billingCycle?: 'weekly' | 'monthly' | 'annual' }) => void;
 }
 
 export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEvaluation }) => {

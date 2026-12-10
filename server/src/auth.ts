@@ -90,7 +90,7 @@ export interface CompanyRecord {
   trialEndsAt: string;
   subscriptionStatus: 'trial' | 'active';
   subscriptionTier: 'growth' | 'scale' | 'enterprise' | null;
-  billingCycle: 'monthly' | 'annual' | null;
+  billingCycle: 'weekly' | 'monthly' | 'annual' | null;
   subscribedAt: string | null;
   workspace: {
     marketers: WorkspaceMarketer[];
@@ -535,7 +535,7 @@ export class CompanyStore {
   async activateSubscription(
     companyId: string,
     tier: 'growth' | 'scale' | 'enterprise',
-    billingCycle: 'monthly' | 'annual'
+    billingCycle: 'weekly' | 'monthly' | 'annual'
   ): Promise<CompanyRecord | null> {
     const subscribedAt = new Date().toISOString();
     if (isPostgresActive()) {
@@ -763,7 +763,7 @@ export class CompanyStore {
     opts: {
       mode: 'activate' | 'extend_trial' | 'limit';
       tier?: 'growth' | 'scale' | 'enterprise';
-      billingCycle?: 'monthly' | 'annual';
+      billingCycle?: 'weekly' | 'monthly' | 'annual';
       trialDays?: number;
     }
   ): Promise<CompanyRecord | null> {

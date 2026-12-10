@@ -64,7 +64,7 @@ export interface CompanyProfile {
   trialEndsAt: string;
   subscriptionStatus: 'trial' | 'active';
   subscriptionTier: 'growth' | 'scale' | 'enterprise' | null;
-  billingCycle: 'monthly' | 'annual' | null;
+  billingCycle: 'weekly' | 'monthly' | 'annual' | null;
   subscribedAt: string | null;
   workspace: {
     marketers: WorkspaceMarketer[];
@@ -122,7 +122,7 @@ interface AuthContextValue {
   logout: () => void;
   activateSubscription: (
     tier: 'growth' | 'scale' | 'enterprise',
-    billingCycle: 'monthly' | 'annual'
+    billingCycle: 'weekly' | 'monthly' | 'annual'
   ) => Promise<{ ok: boolean; message?: string }>;
   mutateWorkspace: (
     moduleId: ModuleId,
@@ -285,7 +285,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const activateSubscription = async (
     tier: 'growth' | 'scale' | 'enterprise',
-    billingCycle: 'monthly' | 'annual'
+    billingCycle: 'weekly' | 'monthly' | 'annual'
   ) => {
     const activeToken = localStorage.getItem(TOKEN_KEY);
     if (!activeToken) return { ok: false, message: 'Please log in first.' };

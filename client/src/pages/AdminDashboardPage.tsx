@@ -74,7 +74,7 @@ interface PaymentRow {
   companyId: string | null;
   companyName: string;
   tier: string;
-  billingCycle: 'monthly' | 'annual';
+  billingCycle: 'weekly' | 'monthly' | 'annual';
   amount: number;
   currency: string;
   status: 'Paid' | 'Pending' | 'Failed' | 'Refunded';
@@ -143,6 +143,7 @@ export const AdminDashboardPage: React.FC = () => {
     badge: '',
     teamSize: '',
     tagline: '',
+    weeklyPrice: '0',
     monthlyPrice: '0',
     annualPrice: '0',
     currency: 'NGN',
@@ -156,7 +157,7 @@ export const AdminDashboardPage: React.FC = () => {
     companyId: '',
     companyName: '',
     tier: 'scale',
-    billingCycle: 'monthly' as 'monthly' | 'annual',
+    billingCycle: 'monthly' as 'weekly' | 'monthly' | 'annual',
     amount: '',
     currency: 'NGN',
     status: 'Paid' as 'Paid' | 'Pending' | 'Failed' | 'Refunded',
@@ -280,9 +281,10 @@ export const AdminDashboardPage: React.FC = () => {
         badge: pkg.badge || '',
         teamSize: pkg.teamSize,
         tagline: pkg.tagline,
-        monthlyPrice: String(pkg.monthlyPrice),
-        annualPrice: String(pkg.annualPrice),
-        currency: pkg.currency || 'USD',
+        weeklyPrice: String(pkg.weeklyPrice || 0),
+        monthlyPrice: String(pkg.monthlyPrice || 0),
+        annualPrice: String(pkg.annualPrice || 0),
+        currency: pkg.currency || 'NGN',
         featuresText: (pkg.features || []).join('\n'),
         isActive: pkg.isActive,
         sortOrder: String(pkg.sortOrder || 0)
@@ -295,6 +297,7 @@ export const AdminDashboardPage: React.FC = () => {
         badge: '',
         teamSize: '1 to 10 Marketers',
         tagline: '',
+        weeklyPrice: '0',
         monthlyPrice: '0',
         annualPrice: '0',
         currency: liveSettings.defaultCurrency || 'NGN',
@@ -318,6 +321,7 @@ export const AdminDashboardPage: React.FC = () => {
         badge: pkgForm.badge || undefined,
         teamSize: pkgForm.teamSize,
         tagline: pkgForm.tagline,
+        weeklyPrice: Number(pkgForm.weeklyPrice) || 0,
         monthlyPrice: Number(pkgForm.monthlyPrice) || 0,
         annualPrice: Number(pkgForm.annualPrice) || 0,
         currency: pkgForm.currency,
@@ -892,10 +896,13 @@ export const AdminDashboardPage: React.FC = () => {
                       <p className="text-xs text-slate-500 mt-1">{pkg.tagline}</p>
                       <div className="mt-4 p-3 rounded-2xl bg-slate-50 text-xs space-y-1">
                         <div>
-                          Monthly: <strong>{pkg.monthlyPrice > 0 ? `${pkg.currency} ${pkg.monthlyPrice.toLocaleString()}` : 'Custom Quote'}</strong>
+                          Weekly: <strong>{pkg.weeklyPrice > 0 ? formatCurrency(pkg.weeklyPrice, pkg.currency) : 'Not set'}</strong>
                         </div>
                         <div>
-                          Annual: <strong>{pkg.annualPrice > 0 ? `${pkg.currency} ${pkg.annualPrice.toLocaleString()}` : 'Custom Quote'}</strong>
+                          Monthly: <strong>{pkg.monthlyPrice > 0 ? formatCurrency(pkg.monthlyPrice, pkg.currency) : 'Not set'}</strong>
+                        </div>
+                        <div>
+                          Yearly: <strong>{pkg.annualPrice > 0 ? formatCurrency(pkg.annualPrice, pkg.currency) : 'Not set'}</strong>
                         </div>
                       </div>
                     </div>
@@ -1358,27 +1365,46 @@ export const AdminDashboardPage: React.FC = () => {
                   className="px-3 py-2 border border-slate-200 rounded-xl"
                 />
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                <input
-                  type="number"
-                  placeholder="Monthly Price"
-                  value={pkgForm.monthlyPrice}
-                  onChange={(e) => setPkgForm({ ...pkgForm, monthlyPrice: e.target.value })}
-                  className="px-3 py-2 border border-slate-200 rounded-xl"
-                />
-                <input
-                  type="number"
-                  placeholder="Annual Price"
-                  value={pkgForm.annualPrice}
-                  onChange={(e) => setPkgForm({ ...pkgForm, annualPrice: e.target.value })}
-                  className="px-3 py-2 border border-slate-200 rounded-xl"
-                />
-                <input
-                  value={pkgForm.currency}
-                  onChange={(e) => setPkgForm({ ...pkgForm, currency: e.target.value.toUpperCase() })}
-                  placeholder="NGN, USD..."
-                  className="px-3 py-2 border border-slate-200 rounded-xl bg-white uppercase font-mono"
-                />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">Weekly Price</label>
+                  <input
+                    type="number"
+                    placeholder="Weekly"
+                    value={pkgForm.weeklyPrice}
+                    onChange={(e) => setPkgForm({ ...pkgForm, weeklyPrice: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">Monthly Price</label>
+                  <input
+                    type="number"
+                    placeholder="Monthly"
+                    value={pkgForm.monthlyPrice}
+                    onChange={(e) => setPkgForm({ ...pkgForm, monthlyPrice: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">Yearly Price</label>
+                  <input
+                    type="number"
+                    placeholder="Yearly"
+                    value={pkgForm.annualPrice}
+                    onChange={(e) => setPkgForm({ ...pkgForm, annualPrice: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">Currency</label>
+                  <input
+                    value={pkgForm.currency}
+                    onChange={(e) => setPkgForm({ ...pkgForm, currency: e.target.value.toUpperCase() })}
+                    placeholder="NGN, USD..."
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white uppercase font-mono"
+                  />
+                </div>
               </div>
               <input
                 placeholder="Tagline"
@@ -1461,11 +1487,12 @@ export const AdminDashboardPage: React.FC = () => {
                 </select>
                 <select
                   value={payForm.billingCycle}
-                  onChange={(e) => setPayForm({ ...payForm, billingCycle: e.target.value as 'monthly' | 'annual' })}
+                  onChange={(e) => setPayForm({ ...payForm, billingCycle: e.target.value as 'weekly' | 'monthly' | 'annual' })}
                   className="px-3 py-2 border border-slate-200 rounded-xl bg-white"
                 >
+                  <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
-                  <option value="annual">Annual</option>
+                  <option value="annual">Yearly</option>
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">

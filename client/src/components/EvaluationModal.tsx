@@ -7,7 +7,7 @@ interface EvaluationModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultTier?: string;
-  defaultBillingCycle?: 'monthly' | 'annual';
+  defaultBillingCycle?: 'weekly' | 'monthly' | 'annual';
 }
 
 export const EvaluationModal: React.FC<EvaluationModalProps> = ({
@@ -255,12 +255,13 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
                 <select
                   value={formData.billingCycle}
                   onChange={(e) =>
-                    setFormData({ ...formData, billingCycle: e.target.value as 'monthly' | 'annual' })
+                    setFormData({ ...formData, billingCycle: e.target.value as 'weekly' | 'monthly' | 'annual' })
                   }
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-pryce-blue bg-white"
                 >
+                  <option value="weekly">Weekly Billing</option>
                   <option value="monthly">Monthly Billing</option>
-                  <option value="annual">Annual Billing (Save up to 15%)</option>
+                  <option value="annual">Yearly Billing (Save 15%)</option>
                 </select>
               </div>
             </div>
