@@ -1307,7 +1307,7 @@ app.post('/api/tenant/ai/generate', requireAuth, requirePermission('Manage campa
       const errTxt = await aiRes.text().catch(() => '');
       res.status(502).json({
         success: false,
-        message: `Pollinations AI returned ${aiRes.status}. ${errTxt.slice(0, 140) || 'Please try again.'}`
+        message: `AI engine returned ${aiRes.status}. ${errTxt.slice(0, 140) || 'Please try again.'}`
       });
       return;
     }
@@ -1322,10 +1322,10 @@ app.post('/api/tenant/ai/generate', requireAuth, requirePermission('Manage campa
       ipAddress: getClientIp(req)
     });
 
-    res.json({ success: true, output, provider: 'Pollinations AI' });
+    res.json({ success: true, output, provider: 'Pryce AI' });
   } catch (err) {
     console.error('[AiStudio] Text generation error:', err);
-    res.status(500).json({ success: false, message: 'Unable to reach Pollinations AI right now. Please try again.' });
+    res.status(500).json({ success: false, message: 'Unable to reach the AI engine right now. Please try again.' });
   }
 });
 
@@ -1364,8 +1364,8 @@ app.post('/api/tenant/ai/image', requireAuth, requirePermission('Manage campaign
         requiresApiKey: imgRes.status === 402 || imgRes.status === 401,
         message:
           imgRes.status === 402 || imgRes.status === 401
-            ? 'Pollinations AI Image Generation requires POLLINATIONS_API_KEY configured in your environment (get a key at enter.pollinations.ai).'
-            : `Pollinations Image AI returned status ${imgRes.status}. Please try again.`
+            ? 'AI Image Generation is not yet activated on this workspace. Configure the AI image key in environment settings.'
+            : `AI Image engine returned status ${imgRes.status}. Please try again.`
       });
       return;
     }
@@ -1383,10 +1383,10 @@ app.post('/api/tenant/ai/image', requireAuth, requirePermission('Manage campaign
       ipAddress: getClientIp(req)
     });
 
-    res.json({ success: true, imageUrl: dataUrl, provider: 'Pollinations AI' });
+    res.json({ success: true, imageUrl: dataUrl, provider: 'Pryce AI' });
   } catch (err) {
     console.error('[AiStudio] Image generation error:', err);
-    res.status(500).json({ success: false, message: 'Failed to generate image via Pollinations AI.' });
+    res.status(500).json({ success: false, message: 'Failed to generate image right now. Please try again.' });
   }
 });
 

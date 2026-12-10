@@ -132,7 +132,7 @@ export const AiContentStudio: React.FC = () => {
       if (r.ok && r.data.imageUrl) {
         setImageUrl(r.data.imageUrl);
         setOutput(prompt.trim());
-        toast.success('AI image generated via Pollinations AI!');
+        toast.success('AI image generated!');
       } else {
         toast.error(r.data.message || 'Image generation failed.');
       }
@@ -156,7 +156,7 @@ export const AiContentStudio: React.FC = () => {
     if (r.ok && r.data.output) {
       setOutput(r.data.output);
       setImageUrl('');
-      toast.success(`${activeTool.label} generated via Pollinations AI!`);
+      toast.success(`${activeTool.label} generated!`);
     } else {
       toast.error(r.data.message || 'AI generation failed.');
     }
@@ -172,7 +172,7 @@ export const AiContentStudio: React.FC = () => {
     setGenerating(false);
     if (r.ok && r.data.output) {
       setPrompt(r.data.output);
-      toast.success('Image prompt enhanced with Pollinations AI!');
+      toast.success('Image prompt enhanced!');
     } else {
       toast.error(r.data.message || 'Could not enhance prompt.');
     }
@@ -208,7 +208,7 @@ export const AiContentStudio: React.FC = () => {
       method: 'POST',
       body: {
         platform,
-        topic: `${activeTool.label} (Pollinations AI)`,
+        topic: `${activeTool.label} (Pryce AI)`,
         caption: output.trim(),
         scheduledDate: new Date().toISOString().slice(0, 10),
         scheduledTime: '10:00',
@@ -233,7 +233,7 @@ export const AiContentStudio: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-black font-display text-pryce-navy">AI Content Studio</h2>
-              <p className="text-[11px] text-slate-500">Powered by Pollinations AI</p>
+              <p className="text-[11px] text-slate-500">Create on-brand marketing copy &amp; visuals</p>
             </div>
             <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1d4ed8]">16 Tools</span>
           </div>
@@ -276,8 +276,8 @@ export const AiContentStudio: React.FC = () => {
                   <h3 className="text-base font-black font-display text-pryce-navy">{activeTool.label}</h3>
                   <p className="text-[11px] text-slate-500">
                     {activeTool.isImage
-                      ? 'Generate campaign visuals via Pollinations AI Image Engine'
-                      : 'Generate ready-to-publish marketing copy via Pollinations AI'}
+                      ? 'Generate campaign visuals and promotional artwork'
+                      : 'Generate ready-to-publish marketing copy'}
                   </p>
                 </div>
               </div>
@@ -308,7 +308,7 @@ export const AiContentStudio: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Pollinations Image Model</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Image Quality Model</label>
                   <select value={imageModel} onChange={(e) => setImageModel(e.target.value as any)} className={inputCls}>
                     <option value="flux">Flux (High Detail &amp; Studio Quality)</option>
                     <option value="turbo">Turbo (Fast Concept Drafts)</option>
@@ -399,7 +399,7 @@ export const AiContentStudio: React.FC = () => {
                 className="inline-flex items-center space-x-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs sm:text-sm px-6 py-2.5 rounded-full shadow-sm disabled:opacity-50"
               >
                 {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
-                <span>{generating ? 'Generating with Pollinations AI...' : `Generate ${activeTool.label}`}</span>
+                <span>{generating ? 'Generating...' : `Generate ${activeTool.label}`}</span>
               </button>
             </div>
           </form>
@@ -409,7 +409,7 @@ export const AiContentStudio: React.FC = () => {
             <div className="bg-white rounded-3xl border border-slate-200/70 shadow-soft p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Generated Output · Pollinations AI
+                  Generated Output · Pryce AI
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {output && (
@@ -457,7 +457,7 @@ export const AiContentStudio: React.FC = () => {
 
               {imageUrl && (
                 <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 flex justify-center">
-                  <img src={imageUrl} alt="Pollinations AI generated" className="max-h-[420px] object-contain" />
+                  <img src={imageUrl} alt="AI generated visual" className="max-h-[420px] object-contain" />
                 </div>
               )}
 
