@@ -14,7 +14,10 @@ export const RECORD_KINDS = [
   'employee',
   'role',
   'social',
-  'campaign'
+  'campaign',
+  'email_campaign',
+  'collateral',
+  'social_post'
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -29,7 +32,10 @@ export const REQUIRED_FIELDS: Record<RecordKind, string[]> = {
   employee: ['name'],
   role: ['name'],
   social: ['platform'],
-  campaign: ['name']
+  campaign: ['name'],
+  email_campaign: ['subject'],
+  collateral: ['title'],
+  social_post: ['platform', 'caption']
 };
 
 export const PERMISSIONS = [
@@ -59,7 +65,10 @@ export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: strin
   employee: { read: ['Manage employees'], write: ['Manage employees'] },
   role: { read: ['Manage employees', 'Manage settings'], write: [] },
   social: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
-  campaign: { read: ['Manage campaigns', 'View dashboard', 'View reports'], write: ['Manage campaigns'] }
+  campaign: { read: ['Manage campaigns', 'View dashboard', 'View reports'], write: ['Manage campaigns'] },
+  email_campaign: { read: ['Manage campaigns', 'View reports'], write: ['Manage campaigns'] },
+  collateral: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
+  social_post: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] }
 };
 
 export interface EmployeeContext {

@@ -1068,6 +1068,107 @@ app.delete('/api/tenant/records/:kind/:id', requireAuth, async (req: Authenticat
   }
 });
 
+app.post('/api/tenant/email-campaigns/send', requireAuth, requirePermission('Manage campaigns'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const access = computeAccessState(req.company!);
+    if (!access.unlockedModules.includes('marketing-tools')) {
+      res.status(403).json({ success: false, message: 'Subscribe to unlock the Marketing Hub email engine.' });
+      return;
+    }
+    const { subject, body, recipients, ctaText, ctaUrl, campaignName } = req.body || {};
+    const cleanSubject = String(subject || '').trim();
+    const cleanBody = String(body || '').trim();
+    const rawList: string[] = Array.isArray(recipients)
+      ? recipients
+      : String(recipients || '')
+          .split(/[\n,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+    const validEmails = Array.from(new Set(rawList.filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))).slice(0, 50);
+
+    if (!cleanSubject || !cleanBody) {
+      res.status(400).json({ success: false, message: 'Email subject and message body are required.' });
+      return;
+    }
+    if (validEmails.length === 0) {
+      res.status(400).json({ success: false, message: 'Provide at least one valid recipient email address.' });
+      return;
+    }
+
+    const companyName = req.company!.companyName;
+    const html = `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+        <div style="background:linear-gradient(135deg,#2563eb,#1e1b6e);padding:24px 28px;color:#ffffff;">
+          <div style="font-size:12px;letter-spacing:1.2px;text-transform:uppercase;opacity:0.85;">${companyName}</div>
+          <h1 style="margin:6px 0 0;font-size:20px;line-height:1.3;">${cleanSubject.replace(/</g, '&lt;')}</h1>
+        </div>
+        <div style="padding:28px;color:#334155;font-size:14px;line-height:1.7;white-space:pre-line;">
+          ${cleanBody.replace(/</g, '&lt;')}
+          ${
+            ctaText && ctaUrl
+              ? `<div style="margin-top:24px;"><a href="${String(ctaUrl).replace(/"/g, '&quot;')}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:999px;">${String(ctaText).replace(/</g, '&lt;')}</a></div>`
+              : ''
+          }
+        </div>
+        <div style="padding:16px 28px;background:#f8fafc;color:#94a3b8;font-size:11px;border-top:1px solid #e2e8f0;">
+          Sent by ${companyName} via Pryce Marketing Hub
+        </div>
+      </div>
+    `;
+
+    let sentCount = 0;
+    let failedCount = 0;
+    for (const to of validEmails) {
+      const r = await sendEmail({
+        to,
+        subject: cleanSubject,
+        text: cleanBody,
+        html,
+        template: 'tenant_email_campaign'
+      });
+      if (r.ok) sentCount += 1;
+      else failedCount += 1;
+    }
+
+    const record = await tenantStore.createRecord(req.company!.id, 'email_campaign', {
+      name: String(campaignName || cleanSubject).trim(),
+      subject: cleanSubject,
+      body: cleanBody,
+      ctaText: String(ctaText || '').trim(),
+      ctaUrl: String(ctaUrl || '').trim(),
+      recipients: validEmails,
+      recipientCount: validEmails.length,
+      sentCount,
+      failedCount,
+      status: sentCount > 0 ? 'Sent' : 'Failed',
+      sentAt: new Date().toISOString()
+    });
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: 'EMAIL_CAMPAIGN_SENT',
+      target: cleanSubject,
+      details: { recipients: validEmails.length, sentCount, failedCount },
+      ipAddress: getClientIp(req)
+    });
+
+    res.status(201).json({
+      success: true,
+      record,
+      sentCount,
+      failedCount,
+      message:
+        failedCount === 0
+          ? `Email campaign sent to ${sentCount} recipient(s) via Postmark SMTP!`
+          : `Sent to ${sentCount} recipient(s); ${failedCount} failed.`
+    });
+  } catch (err) {
+    console.error('[TenantEmailCampaign] Error:', err);
+    res.status(500).json({ success: false, message: 'Failed to send email campaign.' });
+  }
+});
+
 // Public Site Config (live logo, site contents & active packages)
 app.get('/api/public/site-config', async (_req: Request, res: Response) => {
   try {

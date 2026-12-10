@@ -39,7 +39,7 @@ import { useToast } from '../context/ToastContext';
 import { AnimatedLogo } from '../components/AnimatedLogo';
 import { TenantOverview } from '../components/tenant/TenantOverview';
 import { SalesOrdersSection, EnquiriesSection, TasksSection, SettingsSection } from '../components/tenant/TenantSections';
-import { CampaignHub } from '../components/tenant/CampaignHub';
+import { MarketingHubTabs } from '../components/tenant/MarketingHubTabs';
 
 type NavView = 'overview' | ModuleId;
 
@@ -1276,7 +1276,7 @@ export const DashboardPage: React.FC = () => {
                   {/* VIEW 4: MARKETING MANAGEMENT HUB (4.1 CAMPAIGN MANAGEMENT) */}
                   {activeView === 'marketing-tools' && (
                     <div className="space-y-6">
-                      <CampaignHub marketers={marketerNames} searchQuery={searchQuery} />
+                      <MarketingHubTabs sub={sub} marketers={marketerNames} searchQuery={searchQuery} />
                       {filteredCampaigns.length > 0 && (
                         <div className="overflow-x-auto pt-4 border-t border-slate-100">
                           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
