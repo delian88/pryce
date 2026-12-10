@@ -30,6 +30,43 @@ export const REQUIRED_FIELDS: Record<RecordKind, string[]> = {
   social: ['platform']
 };
 
+export const PERMISSIONS = [
+  'View dashboard',
+  'Manage sales',
+  'Manage orders',
+  'Manage inventory',
+  'Manage CRM & leads',
+  'Manage campaigns',
+  'Manage marketers',
+  'Handle enquiries',
+  'Manage employees',
+  'View reports',
+  'Manage settings',
+  'Manage billing'
+] as const;
+
+/** Permission needed to read / write each tenant record kind. */
+export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: string[] }> = {
+  sale: { read: ['Manage sales'], write: ['Manage sales'] },
+  order: { read: ['Manage orders'], write: ['Manage orders'] },
+  enquiry: { read: ['Handle enquiries'], write: ['Handle enquiries'] },
+  task: { read: ['View dashboard'], write: ['View dashboard'] },
+  activity: { read: ['View dashboard'], write: ['View dashboard'] },
+  branch: { read: ['Manage settings', 'Manage employees'], write: ['Manage settings'] },
+  department: { read: ['Manage settings', 'Manage employees'], write: ['Manage settings'] },
+  employee: { read: ['Manage employees'], write: ['Manage employees'] },
+  role: { read: ['Manage employees', 'Manage settings'], write: [] },
+  social: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] }
+};
+
+export interface EmployeeContext {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  permissions: string[];
+}
+
 export interface TenantRecord {
   id: string;
   companyId: string;
@@ -151,10 +188,12 @@ const str = (v: unknown): string => (v === undefined || v === null ? '' : String
 export class TenantStore {
   private profilesFile: string;
   private recordsFile: string;
+  private loginsFile: string;
 
   constructor(dataDir: string) {
     this.profilesFile = path.join(dataDir, 'tenant_profiles.json');
     this.recordsFile = path.join(dataDir, 'tenant_records.json');
+    this.loginsFile = path.join(dataDir, 'employee_logins.json');
   }
 
   private readJson<T>(file: string, fallback: T): T {
@@ -289,6 +328,94 @@ export class TenantStore {
     if (next.length === all.length) return false;
     this.writeJson(this.recordsFile, next);
     return true;
+  }
+
+  async findEmployeeLoginByEmail(
+    email: string
+  ): Promise<{ id: string; companyId: string; email: string; passwordHash: string } | null> {
+    const normalized = email.trim().toLowerCase();
+    if (isPostgresActive()) {
+      const res = await getPool()!.query('SELECT * FROM employee_logins WHERE email = $1', [normalized]);
+      if (res.rows.length === 0) return null;
+      const r = res.rows[0];
+      return { id: r.id, companyId: r.company_id, email: r.email, passwordHash: r.password_hash };
+    }
+    const all = this.readJson<any[]>(this.loginsFile, []);
+    return all.find((l) => l.email === normalized) || null;
+  }
+
+  async setEmployeeLogin(companyId: string, recordId: string, email: string, passwordHash?: string): Promise<void> {
+    const normalized = email.trim().toLowerCase();
+    if (isPostgresActive()) {
+      if (passwordHash) {
+        await getPool()!.query(
+          `INSERT INTO employee_logins (id, company_id, email, password_hash) VALUES ($1,$2,$3,$4)
+           ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, password_hash = EXCLUDED.password_hash`,
+          [recordId, companyId, normalized, passwordHash]
+        );
+      } else {
+        await getPool()!.query('UPDATE employee_logins SET email = $2 WHERE id = $1 AND company_id = $3', [recordId, normalized, companyId]);
+      }
+      return;
+    }
+    const all = this.readJson<any[]>(this.loginsFile, []);
+    const idx = all.findIndex((l) => l.id === recordId);
+    if (idx >= 0) {
+      all[idx] = { ...all[idx], email: normalized, passwordHash: passwordHash || all[idx].passwordHash };
+    } else if (passwordHash) {
+      all.push({ id: recordId, companyId, email: normalized, passwordHash });
+    }
+    this.writeJson(this.loginsFile, all);
+  }
+
+  async hasEmployeeLogin(recordId: string): Promise<boolean> {
+    if (isPostgresActive()) {
+      const res = await getPool()!.query('SELECT 1 FROM employee_logins WHERE id = $1', [recordId]);
+      return res.rows.length > 0;
+    }
+    return this.readJson<any[]>(this.loginsFile, []).some((l) => l.id === recordId);
+  }
+
+  async deleteEmployeeLogin(recordId: string): Promise<void> {
+    if (isPostgresActive()) {
+      await getPool()!.query('DELETE FROM employee_logins WHERE id = $1', [recordId]);
+      return;
+    }
+    this.writeJson(
+      this.loginsFile,
+      this.readJson<any[]>(this.loginsFile, []).filter((l) => l.id !== recordId)
+    );
+  }
+
+  async touchEmployeeLogin(recordId: string): Promise<void> {
+    if (isPostgresActive()) {
+      await getPool()!.query('UPDATE employee_logins SET last_login_at = NOW() WHERE id = $1', [recordId]);
+    }
+  }
+
+  /** Permissions granted by a role name within a company. */
+  async permissionsForRole(companyId: string, roleName: string): Promise<string[]> {
+    const roles = await this.listRecords(companyId, 'role');
+    const role = roles.find((r) => String(r.data.name || '').toLowerCase() === roleName.trim().toLowerCase());
+    const perms: string[] = Array.isArray(role?.data.permissions) ? role!.data.permissions : [];
+    return perms.filter((p) => (PERMISSIONS as readonly string[]).includes(p));
+  }
+
+  /** Resolve the live employee identity + permissions, or null if revoked / inactive. */
+  async resolveEmployee(companyId: string, recordId: string): Promise<EmployeeContext | null> {
+    const employees = await this.listRecords(companyId, 'employee');
+    const rec = employees.find((e) => e.id === recordId);
+    if (!rec) return null;
+    if (String(rec.data.status || 'Active') === 'Inactive') return null;
+    if (!(await this.hasEmployeeLogin(recordId))) return null;
+    const role = String(rec.data.role || '');
+    return {
+      id: rec.id,
+      name: String(rec.data.name || ''),
+      email: String(rec.data.email || ''),
+      role,
+      permissions: role ? await this.permissionsForRole(companyId, role) : []
+    };
   }
 
   async buildOverview(company: CompanyRecord, access: AccessState) {

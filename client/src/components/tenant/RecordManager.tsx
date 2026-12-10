@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Pencil, Trash2, X } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Eye, EyeOff } from 'lucide-react';
 import { tenantFetch, useTenantRecords, TenantRecordRow } from '../../lib/tenantApi';
 import { useToast } from '../../context/ToastContext';
 
 export interface RecordField {
   key: string;
   label: string;
-  type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'email' | 'multicheck';
+  type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'email' | 'password' | 'multicheck';
   options?: string[];
   required?: boolean;
   placeholder?: string;
@@ -66,6 +66,7 @@ export const RecordManager: React.FC<Props> = ({
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, any>>({});
+  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
 
   const initialForm = useMemo(() => {
@@ -88,7 +89,11 @@ export const RecordManager: React.FC<Props> = ({
 
   const openEdit = (row: TenantRecordRow) => {
     setEditingId(row.id);
-    setForm({ ...initialForm, ...row.data });
+    const next: Record<string, any> = { ...initialForm, ...row.data };
+    fields.forEach((fl) => {
+      if (fl.type === 'password') next[fl.key] = '';
+    });
+    setForm(next);
     setOpen(true);
   };
 
@@ -98,7 +103,11 @@ export const RecordManager: React.FC<Props> = ({
     const payload: Record<string, any> = {};
     fields.forEach((fl) => {
       const v = form[fl.key];
-      payload[fl.key] = fl.type === 'number' ? Number(v) || 0 : v;
+      if (fl.type === 'password') {
+        if (typeof v === 'string' && v.trim() !== '') payload[fl.key] = v;
+      } else {
+        payload[fl.key] = fl.type === 'number' ? Number(v) || 0 : v;
+      }
     });
     const r = await tenantFetch(editingId ? `/records/${kind}/${editingId}` : `/records/${kind}`, {
       method: editingId ? 'PUT' : 'POST',
@@ -288,6 +297,25 @@ export const RecordManager: React.FC<Props> = ({
                                 </label>
                               );
                             })}
+                          </div>
+                        ) : fl.type === 'password' ? (
+                          <div className="relative">
+                            <input
+                              required={fl.required && !editingId}
+                              type={showPasswords[fl.key] ? 'text' : 'password'}
+                              value={form[fl.key] ?? ''}
+                              placeholder={editingId ? 'Leave blank to keep current password' : fl.placeholder}
+                              onChange={(e) => setForm({ ...form, [fl.key]: e.target.value })}
+                              className={`${inputCls} pr-10`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPasswords((prev) => ({ ...prev, [fl.key]: !prev[fl.key] }))}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                              aria-label={showPasswords[fl.key] ? 'Hide password' : 'Show password'}
+                            >
+                              {showPasswords[fl.key] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </button>
                           </div>
                         ) : (
                           <input

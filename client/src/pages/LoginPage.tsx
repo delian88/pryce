@@ -86,7 +86,7 @@ export const LoginPage: React.FC = () => {
               Company Dashboard Login
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              Sign in to manage your KYM marketers, AI marketing tools, ERP, and ShotoraAI channels.
+              Company owners and employees: sign in with your work email to access your workspace.
             </p>
           </div>
 

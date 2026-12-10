@@ -112,7 +112,7 @@ const TENANT_ITEMS: { id: string; label: string; description: string; icon: Reac
 ];
 
 export const DashboardPage: React.FC = () => {
-  const { company, access, loading, logout, activateSubscription, mutateWorkspace } = useAuth();
+  const { company, access, employee, hasPermission, loading, logout, activateSubscription, mutateWorkspace } = useAuth();
   const { settings, packages: livePackages, formatCurrency } = useSiteConfig();
   const toast = useToast();
   const navigate = useNavigate();
@@ -285,12 +285,36 @@ export const DashboardPage: React.FC = () => {
     );
   }
 
-  const initials = company.contactName
+  const displayName = employee ? employee.name : company.contactName;
+  const initials = displayName
     .split(' ')
     .map((n) => n[0])
     .join('')
     .toUpperCase()
     .slice(0, 2);
+
+  const canAccessNav = (id: NavView): boolean => {
+    if (!employee) return true;
+    if (id === 'overview') return hasPermission('View dashboard');
+    if (id === 'recruitment-kym' || id === 'brand-training') return hasPermission('Manage marketers');
+    if (id === 'crm-erp') return hasPermission('Manage CRM & leads');
+    if (id === 'marketing-tools') return hasPermission('Manage campaigns');
+    if (id === 'inventory-movement') return hasPermission('Manage inventory');
+    if (id === 'shotora-ai') return hasPermission('Handle enquiries');
+    return true;
+  };
+
+  const canAccessTenant = (id: string): boolean => {
+    if (!employee) return true;
+    if (id === 'sales') return hasPermission('Manage sales', 'Manage orders');
+    if (id === 'enquiries') return hasPermission('Handle enquiries');
+    if (id === 'tasks') return hasPermission('View dashboard');
+    if (id === 'settings') return hasPermission('Manage settings', 'Manage employees', 'Manage billing', 'Manage campaigns');
+    return true;
+  };
+
+  const visibleSidebarItems = SIDEBAR_ITEMS.filter((i) => canAccessNav(i.id));
+  const visibleTenantItems = TENANT_ITEMS.filter((i) => canAccessTenant(i.id));
 
   const activeMeta = SIDEBAR_ITEMS.find((i) => i.id === activeView)!;
   const activeLocked = !isUnlocked(activeView);
@@ -445,7 +469,7 @@ export const DashboardPage: React.FC = () => {
 
         {/* Animated Navigation Links with Sliding Active Pill (dedicated URL routes) */}
         <nav className="space-y-1">
-          {SIDEBAR_ITEMS.map((item) => {
+          {visibleSidebarItems.map((item) => {
             const unlocked = isUnlocked(item.id);
             const active = !tenantView && activeView === item.id;
             return (
@@ -478,9 +502,11 @@ export const DashboardPage: React.FC = () => {
           })}
         </nav>
 
-        <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200 mt-6 mb-2 px-3.5">Business</div>
-        <nav className="space-y-1">
-          {TENANT_ITEMS.map((item) => {
+        {visibleTenantItems.length > 0 && (
+          <>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200 mt-6 mb-2 px-3.5">Business</div>
+            <nav className="space-y-1">
+              {visibleTenantItems.map((item) => {
             const active = tenantView === item.id;
             return (
               <Link
@@ -505,7 +531,9 @@ export const DashboardPage: React.FC = () => {
               </Link>
             );
           })}
-        </nav>
+            </nav>
+          </>
+        )}
       </div>
 
       {/* Bottom Subscription & Trial Details with Animated Progress Bars */}
@@ -664,9 +692,14 @@ export const DashboardPage: React.FC = () => {
           </motion.button>
 
           <div className="flex items-center space-x-2.5 pl-1 sm:pl-2">
-            <span className="hidden sm:inline text-sm font-semibold text-slate-700 max-w-[140px] truncate">
-              {company.contactName}
-            </span>
+            <div className="hidden sm:block text-right max-w-[160px]">
+              <div className="text-sm font-semibold text-slate-700 truncate">{displayName}</div>
+              {employee && (
+                <div className="text-[10px] font-bold text-[#2563eb] uppercase tracking-wider truncate">
+                  {employee.role || 'Employee'}
+                </div>
+              )}
+            </div>
             <motion.div
               whileHover={{ scale: 1.08 }}
               className="w-9 h-9 rounded-full bg-gradient-to-br from-[#2563eb] to-pryce-navy text-white font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-blue-100"

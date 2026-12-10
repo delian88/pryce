@@ -5,6 +5,7 @@ import { RecordManager, RecordField, RecordColumn, StatusBadge } from './RecordM
 import { tenantFetch } from '../../lib/tenantApi';
 import { useToast } from '../../context/ToastContext';
 import { useSiteConfig } from '../../context/SiteConfigContext';
+import { useAuth } from '../../context/AuthContext';
 
 const PERMISSIONS = [
   'View dashboard',
@@ -68,9 +69,20 @@ const Field: React.FC<{ label: string; children: React.ReactNode; wide?: boolean
 /* ------------------------------ Sales & Orders ------------------------------ */
 export const SalesOrdersSection: React.FC<SectionProps> = ({ marketers }) => {
   const { formatCurrency } = useSiteConfig();
+  const { hasPermission } = useAuth();
+  const canSales = hasPermission('Manage sales');
+  const canOrders = hasPermission('Manage orders');
   const dyn = { marketer: marketers };
+  if (!canSales && !canOrders) {
+    return (
+      <div className="bg-white rounded-3xl border border-amber-200 p-8 text-center text-sm text-slate-600">
+        Your role does not include <strong>Manage sales</strong> or <strong>Manage orders</strong> permissions.
+      </div>
+    );
+  }
   return (
     <div className="space-y-6">
+      {canSales && (
       <RecordManager
         kind="sale"
         title="Sales"
@@ -94,6 +106,8 @@ export const SalesOrdersSection: React.FC<SectionProps> = ({ marketers }) => {
           { key: 'marketer', label: 'Marketer' }
         ]}
       />
+      )}
+      {canOrders && (
       <RecordManager
         kind="order"
         title="Orders"
@@ -117,6 +131,7 @@ export const SalesOrdersSection: React.FC<SectionProps> = ({ marketers }) => {
           { key: 'status', label: 'Status', render: (d) => <StatusBadge value={d.status || 'Pending'} /> }
         ]}
       />
+      )}
     </div>
   );
 };
@@ -237,11 +252,23 @@ interface SettingsProps {
 
 export const SettingsSection: React.FC<SettingsProps> = ({ sub, companyName, email, subscriptionLabel, onUpgrade }) => {
   const toast = useToast();
+  const { employee, hasPermission } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
   const roles = useNames('role');
   const departments = useNames('department');
   const branches = useNames('branch');
+
+  const canTab = (id: string) => {
+    if (!employee) return true;
+    if (id === 'employees') return hasPermission('Manage employees');
+    if (id === 'roles') return false;
+    if (id === 'social') return hasPermission('Manage campaigns', 'Manage settings');
+    if (id === 'billing') return hasPermission('Manage billing');
+    return hasPermission('Manage settings');
+  };
+
+  const visibleTabs = SETTINGS_TABS.filter((t) => canTab(t.id));
 
   useEffect(() => {
     tenantFetch<{ profile: Profile }>('/profile').then((r) => {
@@ -304,7 +331,18 @@ export const SettingsSection: React.FC<SettingsProps> = ({ sub, companyName, ema
 
   let content: React.ReactNode;
 
-  if (['profile', 'registration', 'hours', 'brand', 'billing'].includes(sub) && !profile) {
+  if (!canTab(sub)) {
+    content = (
+      <section className="bg-white rounded-3xl border border-amber-200 p-8 text-center space-y-2">
+        <h3 className="text-base font-black text-pryce-navy">Restricted by Role</h3>
+        <p className="text-xs sm:text-sm text-slate-500">
+          {sub === 'roles'
+            ? 'Only the company owner can create or modify roles & permissions.'
+            : 'Your assigned role does not have permission to view or edit this settings section.'}
+        </p>
+      </section>
+    );
+  } else if (['profile', 'registration', 'hours', 'brand', 'billing'].includes(sub) && !profile) {
     content = <div className="h-48 rounded-3xl bg-slate-100 animate-pulse" />;
   } else if (sub === 'profile' && profile) {
     content = panel(
@@ -419,26 +457,33 @@ export const SettingsSection: React.FC<SettingsProps> = ({ sub, companyName, ema
       <RecordManager
         kind="employee"
         title="Employee Management"
-        subtitle="Your internal staff. Assign each person a role, department and branch."
+        subtitle="Your internal staff. Set an email and password to let an employee sign in at /login with their role permissions."
         addLabel="Add Employee"
         emptyText="No employees added yet."
         dynamicOptions={{ role: roles.names, department: departments.names, branch: branches.names }}
         fields={[
           { key: 'name', label: 'Full name', required: true },
-          { key: 'email', label: 'Email', type: 'email' },
+          { key: 'email', label: 'Work Email', type: 'email', placeholder: 'employee@company.com' },
           { key: 'phone', label: 'Phone' },
           { key: 'jobTitle', label: 'Job title' },
           { key: 'role', label: 'Role', type: 'select' },
           { key: 'department', label: 'Department', type: 'select' },
           { key: 'branch', label: 'Branch', type: 'select' },
-          { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Invited', 'Inactive'] }
+          { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Invited', 'Inactive'] },
+          {
+            key: 'password',
+            label: 'Portal Login Password (min 8 chars)',
+            type: 'password',
+            placeholder: 'Set password to grant employee login access',
+            span: 2
+          }
         ]}
         columns={[
           { key: 'name', label: 'Name' },
-          { key: 'jobTitle', label: 'Job title' },
+          { key: 'email', label: 'Email' },
           { key: 'role', label: 'Role' },
           { key: 'department', label: 'Department' },
-          { key: 'branch', label: 'Branch' },
+          { key: 'loginEnabled', label: 'Portal Login', render: (d) => <StatusBadge value={d.loginEnabled ? 'Enabled' : 'No Login'} /> },
           { key: 'status', label: 'Status', render: (d) => <StatusBadge value={d.status || 'Active'} /> }
         ]}
       />
@@ -597,7 +642,7 @@ export const SettingsSection: React.FC<SettingsProps> = ({ sub, companyName, ema
   return (
     <div className="space-y-5">
       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
-        {SETTINGS_TABS.map((t) => (
+        {visibleTabs.map((t) => (
           <Link
             key={t.id}
             to={`/dashboard/settings/${t.id}`}

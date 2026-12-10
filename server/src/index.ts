@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getPool, initDatabase, isPostgresActive } from './db.js';
-import { TenantStore, RECORD_KINDS, REQUIRED_FIELDS, RecordKind } from './tenantStore.js';
+import { TenantStore, RECORD_KINDS, REQUIRED_FIELDS, RecordKind, PERMISSIONS, KIND_PERMISSIONS, EmployeeContext } from './tenantStore.js';
 import { createLogger, describeError, logLevelName, maskEmail, requestLogger } from './logger.js';
 import {
   AdminStore,
@@ -33,6 +33,7 @@ import {
   ModuleId,
   computeAccessState,
   createAuthToken,
+  hashPassword,
   sanitizeCompany,
   verifyAuthToken,
   verifyPassword
@@ -72,6 +73,44 @@ const tenantStore = new TenantStore(DATA_DIR);
 interface AuthenticatedRequest extends Request {
   company?: CompanyRecord;
   admin?: AdminUserRecord;
+  employee?: EmployeeContext;
+  permissions?: string[];
+}
+
+/** Company owners hold every permission; employees only what their role grants. */
+function hasPermission(req: AuthenticatedRequest, anyOf: string[]): boolean {
+  if (!req.employee) return true;
+  if (anyOf.length === 0) return false;
+  return anyOf.some((p) => (req.permissions || []).includes(p));
+}
+
+function denyPermission(res: Response, anyOf: string[]): void {
+  res.status(403).json({
+    success: false,
+    code: 'PERMISSION_DENIED',
+    message: anyOf.length
+      ? `Your role does not allow this action (requires: ${anyOf.join(' or ')}).`
+      : 'Only the company owner can do this.'
+  });
+}
+
+function requirePermission(...anyOf: string[]) {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+    if (hasPermission(req, anyOf)) {
+      next();
+      return;
+    }
+    denyPermission(res, anyOf);
+  };
+}
+
+function identityPayload(req: AuthenticatedRequest) {
+  return {
+    permissions: req.permissions || [...PERMISSIONS],
+    employee: req.employee
+      ? { id: req.employee.id, name: req.employee.name, email: req.employee.email, role: req.employee.role }
+      : null
+  };
 }
 
 function getClientIp(req: Request): string {
@@ -125,6 +164,17 @@ async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextF
       return;
     }
     req.company = company;
+    if (verified.emp) {
+      const ctx = await tenantStore.resolveEmployee(company.id, verified.emp);
+      if (!ctx) {
+        res.status(401).json({ success: false, message: 'Your employee access has been revoked. Please contact your company admin.' });
+        return;
+      }
+      req.employee = ctx;
+      req.permissions = ctx.permissions;
+    } else {
+      req.permissions = [...PERMISSIONS];
+    }
     next();
   } catch (err) {
     console.error('[Auth] Error verifying session:', err);
@@ -506,6 +556,47 @@ app.post('/api/auth/login', async (req: Request, res: Response): Promise<void> =
 
     const company = await companyStore.findByEmail(parsed.data.email);
     if (!company) {
+      // Employee login (created by a company owner in Business Settings → Employees)
+      const empLogin = await tenantStore.findEmployeeLoginByEmail(parsed.data.email);
+      if (empLogin) {
+        if (!verifyPassword(parsed.data.password, empLogin.passwordHash)) {
+          await adminStore.logAudit({
+            actorType: 'company',
+            actorEmail: empLogin.email,
+            action: 'EMPLOYEE_LOGIN_FAILED',
+            target: 'Company Portal',
+            details: { reason: 'Incorrect password' },
+            ipAddress: getClientIp(req)
+          });
+          res.status(401).json({ success: false, message: 'Incorrect password. Please try again.' });
+          return;
+        }
+        const ownerCompany = await companyStore.findById(empLogin.companyId);
+        const ctx = ownerCompany ? await tenantStore.resolveEmployee(empLogin.companyId, empLogin.id) : null;
+        if (!ownerCompany || !ctx) {
+          res.status(403).json({ success: false, message: 'Your employee access is disabled. Please contact your company admin.' });
+          return;
+        }
+        const empToken = createAuthToken(ownerCompany.id, empLogin.email, empLogin.id);
+        await tenantStore.touchEmployeeLogin(empLogin.id);
+        await adminStore.logAudit({
+          actorType: 'company',
+          actorEmail: empLogin.email,
+          action: 'EMPLOYEE_LOGIN_SUCCESS',
+          target: ownerCompany.companyName,
+          details: { role: ctx.role },
+          ipAddress: getClientIp(req)
+        });
+        res.json({
+          success: true,
+          token: empToken,
+          company: sanitizeCompany(ownerCompany),
+          access: computeAccessState(ownerCompany),
+          permissions: ctx.permissions,
+          employee: { id: ctx.id, name: ctx.name, email: ctx.email, role: ctx.role }
+        });
+        return;
+      }
       log.warn(
         `Company login failed: no company account for ${maskEmail(parsed.data.email)} ` +
           `(storage: ${isPostgresActive() ? 'PostgreSQL' : 'JSON'}). Admins must use /admin/login.`
@@ -567,7 +658,9 @@ app.post('/api/auth/login', async (req: Request, res: Response): Promise<void> =
       success: true,
       token,
       company: sanitizeCompany(company),
-      access
+      access,
+      permissions: [...PERMISSIONS],
+      employee: null
     });
   } catch (err) {
     console.error('[Login] Error:', err);
@@ -581,14 +674,15 @@ app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response):
   res.json({
     success: true,
     company: sanitizeCompany(company),
-    access
+    access,
+    ...identityPayload(req)
   });
 });
 
 app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   await adminStore.logAudit({
     actorType: 'company',
-    actorEmail: req.company!.email,
+    actorEmail: req.employee?.email || req.company!.email,
     action: 'USER_LOGOUT',
     target: req.company!.companyName,
     ipAddress: getClientIp(req)
@@ -596,7 +690,7 @@ app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res:
   res.json({ success: true, message: 'Signed out successfully.' });
 });
 
-app.post('/api/dashboard/subscribe', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+app.post('/api/dashboard/subscribe', requireAuth, requirePermission('Manage billing'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const parsed = activateSubscriptionSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -684,6 +778,19 @@ app.post('/api/dashboard/workspace/:moduleId', requireAuth, async (req: Authenti
       return;
     }
 
+    const modulePermission: Record<string, string> = {
+      'recruitment-kym': 'Manage marketers',
+      'brand-training': 'Manage marketers',
+      'crm-erp': 'Manage CRM & leads',
+      'marketing-tools': 'Manage campaigns',
+      'inventory-movement': 'Manage inventory',
+      'shotora-ai': 'Handle enquiries'
+    };
+    if (!hasPermission(req, [modulePermission[moduleId] || 'Manage settings'])) {
+      denyPermission(res, [modulePermission[moduleId] || 'Manage settings']);
+      return;
+    }
+
     const access = computeAccessState(req.company!);
     if (!access.unlockedModules.includes(moduleId)) {
       res.status(403).json({
@@ -727,7 +834,7 @@ function cleanRecordData(input: unknown): Record<string, any> | null {
   return out;
 }
 
-app.get('/api/tenant/overview', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+app.get('/api/tenant/overview', requireAuth, requirePermission('View dashboard'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const access = computeAccessState(req.company!);
     const overview = await tenantStore.buildOverview(req.company!, access);
@@ -748,9 +855,17 @@ app.get('/api/tenant/profile', requireAuth, async (req: AuthenticatedRequest, re
   }
 });
 
-app.put('/api/tenant/profile', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+app.put('/api/tenant/profile', requireAuth, requirePermission('Manage settings', 'Manage billing'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const body = req.body || {};
+    if (body.billing && !hasPermission(req, ['Manage billing'])) {
+      denyPermission(res, ['Manage billing']);
+      return;
+    }
+    if (Object.keys(body).some((k) => k !== 'billing') && !hasPermission(req, ['Manage settings'])) {
+      denyPermission(res, ['Manage settings']);
+      return;
+    }
     if (typeof body.logoUrl === 'string' && body.logoUrl.length > 1_500_000) {
       res.status(400).json({ success: false, message: 'Logo is too large. Please upload an image under 1 MB.' });
       return;
@@ -771,12 +886,56 @@ app.put('/api/tenant/profile', requireAuth, async (req: AuthenticatedRequest, re
   }
 });
 
+function assertKindPermission(req: AuthenticatedRequest, res: Response, kind: RecordKind, mode: 'read' | 'write'): boolean {
+  const needed = KIND_PERMISSIONS[kind][mode];
+  if (hasPermission(req, needed)) return true;
+  denyPermission(res, needed);
+  return false;
+}
+
+/** Prevent privilege escalation: employees may only assign roles within their own permissions. */
+async function canAssignRole(req: AuthenticatedRequest, roleName: string): Promise<boolean> {
+  if (!req.employee) return true;
+  if (!roleName) return true;
+  const granted = await tenantStore.permissionsForRole(req.company!.id, roleName);
+  return granted.every((p) => (req.permissions || []).includes(p));
+}
+
+/** Create / update / remove the employee's sign-in credentials alongside their record. */
+async function syncEmployeeLogin(
+  req: AuthenticatedRequest,
+  res: Response,
+  recordId: string | null,
+  data: Record<string, any>,
+  password: string
+): Promise<{ ok: boolean; id?: string }> {
+  const email = String(data.email || '').trim().toLowerCase();
+  if (password && password.length < 8) {
+    res.status(400).json({ success: false, message: 'Employee password must be at least 8 characters.' });
+    return { ok: false };
+  }
+  if (password && !email) {
+    res.status(400).json({ success: false, message: 'An email address is required to give an employee a login.' });
+    return { ok: false };
+  }
+  if (email) {
+    const ownerClash = await companyStore.findByEmail(email);
+    const loginClash = await tenantStore.findEmployeeLoginByEmail(email);
+    if ((ownerClash && ownerClash.id !== req.company!.id) || ownerClash?.email === email || (loginClash && loginClash.id !== recordId)) {
+      res.status(409).json({ success: false, message: 'That email is already used by another account.' });
+      return { ok: false };
+    }
+  }
+  return { ok: true };
+}
+
 app.get('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const kind = parseRecordKind(req.params.kind);
   if (!kind) {
     res.status(400).json({ success: false, message: 'Unknown record type.' });
     return;
   }
+  if (!assertKindPermission(req, res, kind, 'read')) return;
   try {
     const records = await tenantStore.listRecords(req.company!.id, kind);
     res.json({ success: true, records });
@@ -792,7 +951,9 @@ app.post('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedRequ
     res.status(400).json({ success: false, message: 'Unknown record type.' });
     return;
   }
-  const data = cleanRecordData(req.body);
+  if (!assertKindPermission(req, res, kind, 'write')) return;
+  const password = kind === 'employee' && typeof req.body?.password === 'string' ? req.body.password : '';
+  const data = cleanRecordData(kind === 'employee' ? { ...req.body, password: undefined } : req.body);
   if (!data) {
     res.status(400).json({ success: false, message: 'Invalid record data.' });
     return;
@@ -803,7 +964,27 @@ app.post('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedRequ
     return;
   }
   try {
+    if (kind === 'employee') {
+      if (!(await canAssignRole(req, String(data.role || '')))) {
+        denyPermission(res, ['a role within your own permissions']);
+        return;
+      }
+      const check = await syncEmployeeLogin(req, res, null, data, password);
+      if (!check.ok) return;
+      if (password) data.loginEnabled = true;
+    }
     const record = await tenantStore.createRecord(req.company!.id, kind, data);
+    if (kind === 'employee' && password) {
+      await tenantStore.setEmployeeLogin(req.company!.id, record.id, String(data.email), hashPassword(password));
+      await adminStore.logAudit({
+        actorType: 'company',
+        actorEmail: req.employee?.email || req.company!.email,
+        action: 'EMPLOYEE_LOGIN_CREATED',
+        target: String(data.email),
+        details: { role: data.role },
+        ipAddress: getClientIp(req)
+      });
+    }
     res.status(201).json({ success: true, record });
   } catch (err) {
     console.error('[TenantRecords] Error:', err);
@@ -813,8 +994,14 @@ app.post('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedRequ
 
 app.put('/api/tenant/records/:kind/:id', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const kind = parseRecordKind(req.params.kind);
-  const data = cleanRecordData(req.body);
-  if (!kind || !data) {
+  if (!kind) {
+    res.status(400).json({ success: false, message: 'Invalid request.' });
+    return;
+  }
+  if (!assertKindPermission(req, res, kind, 'write')) return;
+  const password = kind === 'employee' && typeof req.body?.password === 'string' ? req.body.password : '';
+  const data = cleanRecordData(kind === 'employee' ? { ...req.body, password: undefined } : req.body);
+  if (!data) {
     res.status(400).json({ success: false, message: 'Invalid request.' });
     return;
   }
@@ -824,10 +1011,29 @@ app.put('/api/tenant/records/:kind/:id', requireAuth, async (req: AuthenticatedR
     return;
   }
   try {
-    const record = await tenantStore.updateRecord(req.company!.id, kind, String(req.params.id), data);
+    const recordId = String(req.params.id);
+    if (kind === 'employee') {
+      if (!(await canAssignRole(req, String(data.role || '')))) {
+        denyPermission(res, ['a role within your own permissions']);
+        return;
+      }
+      const check = await syncEmployeeLogin(req, res, recordId, data, password);
+      if (!check.ok) return;
+      const hadLogin = await tenantStore.hasEmployeeLogin(recordId);
+      if (password || hadLogin) data.loginEnabled = true;
+    }
+    const record = await tenantStore.updateRecord(req.company!.id, kind, recordId, data);
     if (!record) {
       res.status(404).json({ success: false, message: 'Record not found.' });
       return;
+    }
+    if (kind === 'employee' && data.loginEnabled && data.email) {
+      await tenantStore.setEmployeeLogin(
+        req.company!.id,
+        recordId,
+        String(data.email),
+        password ? hashPassword(password) : undefined
+      );
     }
     res.json({ success: true, record });
   } catch (err) {
@@ -842,12 +1048,19 @@ app.delete('/api/tenant/records/:kind/:id', requireAuth, async (req: Authenticat
     res.status(400).json({ success: false, message: 'Unknown record type.' });
     return;
   }
+  if (!assertKindPermission(req, res, kind, 'write')) return;
   try {
-    const ok = await tenantStore.deleteRecord(req.company!.id, kind, String(req.params.id));
+    const recordId = String(req.params.id);
+    if (kind === 'employee' && req.employee?.id === recordId) {
+      res.status(400).json({ success: false, message: 'You cannot delete your own employee account.' });
+      return;
+    }
+    const ok = await tenantStore.deleteRecord(req.company!.id, kind, recordId);
     if (!ok) {
       res.status(404).json({ success: false, message: 'Record not found.' });
       return;
     }
+    if (kind === 'employee') await tenantStore.deleteEmployeeLogin(recordId);
     res.json({ success: true });
   } catch (err) {
     console.error('[TenantRecords] Error:', err);

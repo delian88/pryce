@@ -103,9 +103,19 @@ interface RegisterInput {
   password: string;
 }
 
+export interface EmployeeSession {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
 interface AuthContextValue {
   company: CompanyProfile | null;
   access: AccessState | null;
+  employee: EmployeeSession | null;
+  permissions: string[];
+  hasPermission: (...anyOf: string[]) => boolean;
   token: string | null;
   loading: boolean;
   register: (input: RegisterInput) => Promise<{
@@ -140,13 +150,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [company, setCompany] = useState<CompanyProfile | null>(null);
   const [access, setAccess] = useState<AccessState | null>(null);
+  const [employee, setEmployee] = useState<EmployeeSession | null>(null);
+  const [permissions, setPermissions] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(!!localStorage.getItem(TOKEN_KEY));
+
+  const hasPermission = useCallback(
+    (...anyOf: string[]) => {
+      if (!employee) return true;
+      if (anyOf.length === 0) return false;
+      return anyOf.some((p) => permissions.includes(p));
+    },
+    [employee, permissions]
+  );
 
   const clearSession = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
     setCompany(null);
     setAccess(null);
+    setEmployee(null);
+    setPermissions([]);
   }, []);
 
   const logout = useCallback(() => {
@@ -179,6 +202,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (data.success && data.company) {
         setCompany(data.company);
         setAccess(data.access);
+        setEmployee(data.employee || null);
+        setPermissions(Array.isArray(data.permissions) ? data.permissions : []);
       }
     } catch {
       // Preserve persistent session on transient network errors
@@ -278,6 +303,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setToken(data.token);
       setCompany(data.company);
       setAccess(data.access);
+      setEmployee(data.employee || null);
+      setPermissions(Array.isArray(data.permissions) ? data.permissions : []);
       return { ok: true };
     } catch {
       return { ok: false, message: 'Unable to reach login server. Please try again.' };
@@ -341,6 +368,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         company,
         access,
+        employee,
+        permissions,
+        hasPermission,
         token,
         loading,
         register,

@@ -114,6 +114,16 @@ CREATE TABLE IF NOT EXISTS company_records (
 );
 
 CREATE INDEX IF NOT EXISTS idx_company_records_company_kind ON company_records(company_id, kind);
+CREATE TABLE IF NOT EXISTS employee_logins (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_employee_logins_company ON employee_logins(company_id);
 CREATE TABLE IF NOT EXISTS submissions (
   id TEXT PRIMARY KEY,
   type TEXT NOT NULL,

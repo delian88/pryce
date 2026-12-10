@@ -136,10 +136,11 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(keyBuf, derivedBuf);
 }
 
-export function createAuthToken(companyId: string, email: string): string {
+export function createAuthToken(companyId: string, email: string, employeeId?: string): string {
   const payload = {
     sub: companyId,
     email,
+    emp: employeeId || undefined,
     iat: Date.now(),
     persistent: true
   };
@@ -151,7 +152,7 @@ export function createAuthToken(companyId: string, email: string): string {
   return `${payloadB64}.${signature}`;
 }
 
-export function verifyAuthToken(token: string): { sub: string; email: string } | null {
+export function verifyAuthToken(token: string): { sub: string; email: string; emp?: string } | null {
   try {
     const parts = token.split('.');
     if (parts.length !== 2) return null;
@@ -170,7 +171,7 @@ export function verifyAuthToken(token: string): { sub: string; email: string } |
       return null;
     }
     // Session stays active until the user explicitly logs out
-    return { sub: payload.sub, email: payload.email };
+    return { sub: payload.sub, email: payload.email, emp: payload.emp || undefined };
   } catch {
     return null;
   }
