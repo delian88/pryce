@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity,
@@ -107,10 +107,13 @@ const ADMIN_NAV: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
 
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const { tab } = useParams<{ tab?: string }>();
   const { settings: liveSettings, formatCurrency, refreshSiteConfig } = useSiteConfig();
   const toast = useToast();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const validAdminTabs = useMemo(() => new Set<string>(ADMIN_NAV.map((n) => n.id)), []);
+  const activeTab: AdminTab = tab && validAdminTabs.has(tab) ? (tab as AdminTab) : 'overview';
+  const getAdminTabPath = (id: AdminTab) => (id === 'overview' ? '/admin' : `/admin/${id}`);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -534,13 +537,10 @@ export const AdminDashboardPage: React.FC = () => {
           {ADMIN_NAV.map((item) => {
             const active = activeTab === item.id;
             return (
-              <button
+              <Link
                 key={item.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(item.id);
-                  setMobileMenuOpen(false);
-                }}
+                to={getAdminTabPath(item.id)}
+                onClick={() => setMobileMenuOpen(false)}
                 className={`relative w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors ${
                   active ? 'text-white font-bold' : 'text-blue-100/85 hover:text-white hover:bg-white/10'
                 }`}
@@ -556,7 +556,7 @@ export const AdminDashboardPage: React.FC = () => {
                   {item.icon}
                   <span>{item.label}</span>
                 </span>
-              </button>
+              </Link>
             );
           })}
         </nav>

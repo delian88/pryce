@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -104,8 +104,13 @@ export const DashboardPage: React.FC = () => {
   const { settings, packages: livePackages, formatCurrency } = useSiteConfig();
   const toast = useToast();
   const navigate = useNavigate();
+  const { section } = useParams<{ section?: string }>();
 
-  const [activeView, setActiveView] = useState<NavView>('overview');
+  const validNavIds = useMemo(() => new Set<string>(SIDEBAR_ITEMS.map((i) => i.id)), []);
+  const activeView: NavView = section && validNavIds.has(section) ? (section as NavView) : 'overview';
+  const getSectionPath = (id: NavView) => (id === 'overview' ? '/dashboard' : `/dashboard/${id}`);
+  const goToView = (id: NavView) => navigate(getSectionPath(id));
+
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -124,8 +129,10 @@ export const DashboardPage: React.FC = () => {
   const [shotoraForm, setShotoraForm] = useState({ phoneNumber: '', whatsappLine: '', webChatStatus: 'Active' });
 
   useEffect(() => {
-    document.title = company ? `${company.companyName} | Pryce Workspace` : 'Workspace | Pryce';
-  }, [company]);
+    const currentMeta = SIDEBAR_ITEMS.find((i) => i.id === activeView);
+    const sectionPrefix = activeView === 'overview' || !currentMeta ? '' : `${currentMeta.label} | `;
+    document.title = company ? `${sectionPrefix}${company.companyName} | Pryce Workspace` : 'Workspace | Pryce';
+  }, [company, activeView]);
 
   useEffect(() => {
     if (!loading && !company) {
@@ -409,19 +416,16 @@ export const DashboardPage: React.FC = () => {
           <span>{primaryActionLabel[activeView]}</span>
         </motion.button>
 
-        {/* Animated Navigation Links with Sliding Active Pill */}
+        {/* Animated Navigation Links with Sliding Active Pill (dedicated URL routes) */}
         <nav className="space-y-1">
           {SIDEBAR_ITEMS.map((item) => {
             const unlocked = isUnlocked(item.id);
             const active = activeView === item.id;
             return (
-              <button
+              <Link
                 key={item.id}
-                type="button"
-                onClick={() => {
-                  setActiveView(item.id);
-                  setMobileSidebarOpen(false);
-                }}
+                to={getSectionPath(item.id)}
+                onClick={() => setMobileSidebarOpen(false)}
                 className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors ${
                   active
                     ? 'text-white font-bold'
@@ -442,7 +446,7 @@ export const DashboardPage: React.FC = () => {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {!unlocked && <Lock className="relative z-10 w-3.5 h-3.5 text-amber-300 shrink-0" />}
-              </button>
+              </Link>
             );
           })}
         </nav>
@@ -744,29 +748,42 @@ export const DashboardPage: React.FC = () => {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
-            className="flex items-center justify-between gap-4"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
-            <div className="flex items-center space-x-3">
-              <h1 className="text-2xl sm:text-3xl font-black font-display bg-clip-text text-transparent bg-gradient-to-r from-[#1d4ed8] to-pryce-navy tracking-tight">
-                {activeMeta.label}
-              </h1>
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.08, rotate: 90 }}
-                whileTap={{ scale: 0.94 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 20 }}
-                onClick={openCreateForCurrentView}
-                className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1d4ed8] text-white flex items-center justify-center shadow-md shadow-blue-600/25"
-                title={primaryActionLabel[activeView]}
-              >
-                <Plus className="w-5 h-5" />
-              </motion.button>
+            <div>
+              {activeView !== 'overview' && (
+                <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-400 mb-1">
+                  <Link to="/dashboard" className="hover:text-[#2563eb] transition-colors">
+                    My Workspace
+                  </Link>
+                  <span>/</span>
+                  <span className="text-[#2563eb]">{activeMeta.label}</span>
+                </div>
+              )}
+              <div className="flex items-center space-x-3">
+                <h1 className="text-2xl sm:text-3xl font-black font-display bg-clip-text text-transparent bg-gradient-to-r from-[#1d4ed8] to-pryce-navy tracking-tight">
+                  {activeMeta.label}
+                </h1>
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.08, rotate: 90 }}
+                  whileTap={{ scale: 0.94 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 20 }}
+                  onClick={openCreateForCurrentView}
+                  className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1d4ed8] text-white flex items-center justify-center shadow-md shadow-blue-600/25"
+                  title={primaryActionLabel[activeView]}
+                >
+                  <Plus className="w-5 h-5" />
+                </motion.button>
+              </div>
+              {activeView !== 'overview' && (
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">{activeMeta.description}</p>
+              )}
             </div>
 
             <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={() => setActiveView('overview')}
+              <Link
+                to="/dashboard"
                 className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
                   activeView === 'overview'
                     ? 'bg-blue-100/80 text-[#2563eb]'
@@ -775,7 +792,7 @@ export const DashboardPage: React.FC = () => {
                 title="Workspace Overview"
               >
                 <LayoutGrid className="w-4 h-4" />
-              </button>
+              </Link>
               <button
                 type="button"
                 onClick={() => setShowStatusInfo(!showStatusInfo)}
@@ -787,124 +804,130 @@ export const DashboardPage: React.FC = () => {
             </div>
           </motion.div>
 
-          {/* Live Executive KPI Micro-Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {[
-              { label: 'KYM Marketers', value: String(company.workspace.marketers.length), accent: 'text-[#2563eb]', bg: 'bg-blue-50', icon: <UserCheck className="w-4 h-4 text-[#2563eb]" /> },
-              { label: 'CRM Pipeline', value: formatCurrency(totalPipeline), accent: 'text-emerald-600', bg: 'bg-emerald-50', icon: <TrendingUp className="w-4 h-4 text-emerald-600" /> },
-              { label: 'Active Campaigns', value: String(company.workspace.campaigns.length), accent: 'text-indigo-600', bg: 'bg-indigo-50', icon: <Megaphone className="w-4 h-4 text-indigo-600" /> },
-              { label: 'Warehouse Units', value: totalStock.toLocaleString(), accent: 'text-amber-600', bg: 'bg-amber-50', icon: <Package className="w-4 h-4 text-amber-600" /> }
-            ].map((kpi, idx) => (
-              <motion.div
-                key={kpi.label}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: idx * 0.05 }}
-                whileHover={{ y: -2 }}
-                className="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-xs flex items-center justify-between"
-              >
-                <div>
-                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{kpi.label}</div>
-                  <div className={`text-xl sm:text-2xl font-black font-display mt-0.5 ${kpi.accent}`}>{kpi.value}</div>
-                </div>
-                <div className={`w-10 h-10 rounded-xl ${kpi.bg} flex items-center justify-center shrink-0`}>
-                  {kpi.icon}
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* QUICK ACCESS Animated Folder-Tab Row */}
-          <section className="space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Quick Access
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
-              {quickAccessFolders.map((folder, idx) => {
-                const unlocked = isUnlocked(folder.id);
-                const isBlueCard = activeView === folder.id || (activeView === 'overview' && folder.featured);
-
-                return (
-                  <motion.button
-                    key={folder.id}
-                    type="button"
-                    initial={{ opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: 0.08 + idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
-                    whileHover={{ y: -5, scale: 1.015 }}
-                    whileTap={{ scale: 0.985 }}
-                    onClick={() => setActiveView(folder.id)}
-                    className="text-left group focus:outline-none"
-                  >
-                    {/* Folder Tab Notch */}
-                    <div
-                      className={`w-20 h-3 rounded-t-xl transition-colors ${
-                        isBlueCard ? 'bg-[#2563eb]' : 'bg-[#eef3fb] group-hover:bg-blue-100'
-                      }`}
-                    />
-                    {/* Folder Body */}
-                    <div
-                      className={`rounded-b-2xl rounded-tr-2xl p-5 transition-all h-[134px] flex flex-col justify-between relative overflow-hidden ${
-                        isBlueCard
-                          ? 'bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] text-white shadow-xl shadow-blue-600/25'
-                          : 'bg-[#eef3fb] group-hover:bg-[#e3ecfc] text-slate-800 border border-slate-200/60'
-                      }`}
+          {/* Overview-Only KPI Strip & Quick Access Folder-Tab Row */}
+          {activeView === 'overview' && (
+            <>
+              {/* Live Executive KPI Micro-Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                {[
+                  { label: 'KYM Marketers', value: String(company.workspace.marketers.length), accent: 'text-[#2563eb]', bg: 'bg-blue-50', icon: <UserCheck className="w-4 h-4 text-[#2563eb]" />, to: '/dashboard/recruitment-kym' },
+                  { label: 'CRM Pipeline', value: formatCurrency(totalPipeline), accent: 'text-emerald-600', bg: 'bg-emerald-50', icon: <TrendingUp className="w-4 h-4 text-emerald-600" />, to: '/dashboard/crm-erp' },
+                  { label: 'Active Campaigns', value: String(company.workspace.campaigns.length), accent: 'text-indigo-600', bg: 'bg-indigo-50', icon: <Megaphone className="w-4 h-4 text-indigo-600" />, to: '/dashboard/marketing-tools' },
+                  { label: 'Warehouse Units', value: totalStock.toLocaleString(), accent: 'text-amber-600', bg: 'bg-amber-50', icon: <Package className="w-4 h-4 text-amber-600" />, to: '/dashboard/inventory-movement' }
+                ].map((kpi, idx) => (
+                  <Link key={kpi.label} to={kpi.to} className="block">
+                    <motion.div
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.35, delay: idx * 0.05 }}
+                      whileHover={{ y: -2 }}
+                      className="bg-white rounded-2xl p-4 border border-slate-200/70 hover:border-blue-200 shadow-xs flex items-center justify-between transition-colors"
                     >
-                      {isBlueCard && (
-                        <div className="absolute -right-8 -bottom-8 w-28 h-28 rounded-full bg-pryce-cyan/25 blur-2xl pointer-events-none" />
-                      )}
+                      <div>
+                        <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{kpi.label}</div>
+                        <div className={`text-xl sm:text-2xl font-black font-display mt-0.5 ${kpi.accent}`}>{kpi.value}</div>
+                      </div>
+                      <div className={`w-10 h-10 rounded-xl ${kpi.bg} flex items-center justify-center shrink-0`}>
+                        {kpi.icon}
+                      </div>
+                    </motion.div>
+                  </Link>
+                ))}
+              </div>
 
-                      <div className="flex items-center justify-between relative z-10">
-                        <span
-                          className={`text-[10px] font-bold uppercase tracking-wider ${
-                            isBlueCard ? 'text-blue-100' : 'text-slate-500'
+              {/* QUICK ACCESS Animated Folder-Tab Row */}
+              <section className="space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Quick Access
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+                  {quickAccessFolders.map((folder, idx) => {
+                    const unlocked = isUnlocked(folder.id);
+                    const isBlueCard = folder.featured;
+
+                    return (
+                      <motion.button
+                        key={folder.id}
+                        type="button"
+                        initial={{ opacity: 0, y: 18 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.4, delay: 0.08 + idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                        whileHover={{ y: -5, scale: 1.015 }}
+                        whileTap={{ scale: 0.985 }}
+                        onClick={() => goToView(folder.id)}
+                        className="text-left group focus:outline-none"
+                      >
+                        {/* Folder Tab Notch */}
+                        <div
+                          className={`w-20 h-3 rounded-t-xl transition-colors ${
+                            isBlueCard ? 'bg-[#2563eb]' : 'bg-[#eef3fb] group-hover:bg-blue-100'
+                          }`}
+                        />
+                        {/* Folder Body */}
+                        <div
+                          className={`rounded-b-2xl rounded-tr-2xl p-5 transition-all h-[134px] flex flex-col justify-between relative overflow-hidden ${
+                            isBlueCard
+                              ? 'bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] text-white shadow-xl shadow-blue-600/25'
+                              : 'bg-[#eef3fb] group-hover:bg-[#e3ecfc] text-slate-800 border border-slate-200/60'
                           }`}
                         >
-                          {folder.eyebrow}
-                        </span>
-                        {!unlocked ? (
-                          <Lock className={`w-3.5 h-3.5 ${isBlueCard ? 'text-amber-300' : 'text-amber-500'}`} />
-                        ) : (
-                          <div className="flex -space-x-1.5">
-                            {folder.badges.map((b, i) => (
-                              <span
-                                key={i}
-                                className={`w-6 h-6 rounded-full text-[9px] font-bold flex items-center justify-center border-2 ${
-                                  isBlueCard
-                                    ? 'bg-white/20 text-white border-[#2563eb]'
-                                    : 'bg-white text-[#1d4ed8] border-[#eef3fb] shadow-2xs'
-                                }`}
-                              >
-                                {b}
-                              </span>
-                            ))}
+                          {isBlueCard && (
+                            <div className="absolute -right-8 -bottom-8 w-28 h-28 rounded-full bg-pryce-cyan/25 blur-2xl pointer-events-none" />
+                          )}
+
+                          <div className="flex items-center justify-between relative z-10">
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-wider ${
+                                isBlueCard ? 'text-blue-100' : 'text-slate-500'
+                              }`}
+                            >
+                              {folder.eyebrow}
+                            </span>
+                            {!unlocked ? (
+                              <Lock className={`w-3.5 h-3.5 ${isBlueCard ? 'text-amber-300' : 'text-amber-500'}`} />
+                            ) : (
+                              <div className="flex -space-x-1.5">
+                                {folder.badges.map((b, i) => (
+                                  <span
+                                    key={i}
+                                    className={`w-6 h-6 rounded-full text-[9px] font-bold flex items-center justify-center border-2 ${
+                                      isBlueCard
+                                        ? 'bg-white/20 text-white border-[#2563eb]'
+                                        : 'bg-white text-[#1d4ed8] border-[#eef3fb] shadow-2xs'
+                                    }`}
+                                  >
+                                    {b}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
 
-                      <div className="relative z-10">
-                        <div
-                          className={`text-[10px] font-bold uppercase tracking-wider ${
-                            isBlueCard ? 'text-blue-200' : 'text-slate-400'
-                          }`}
-                        >
-                          {folder.countLabel}
+                          <div className="relative z-10">
+                            <div
+                              className={`text-[10px] font-bold uppercase tracking-wider ${
+                                isBlueCard ? 'text-blue-200' : 'text-slate-400'
+                              }`}
+                            >
+                              {folder.countLabel}
+                            </div>
+                            <div
+                              className={`text-sm sm:text-base font-bold font-display mt-0.5 ${
+                                isBlueCard ? 'text-white' : 'text-[#1d4ed8]'
+                              }`}
+                            >
+                              {folder.title}
+                            </div>
+                          </div>
                         </div>
-                        <div
-                          className={`text-sm sm:text-base font-bold font-display mt-0.5 ${
-                            isBlueCard ? 'text-white' : 'text-[#1d4ed8]'
-                          }`}
-                        >
-                          {folder.title}
-                        </div>
-                      </div>
-                    </div>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </section>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </section>
+            </>
+          )}
 
           {/* Animated Module Content Area */}
           <AnimatePresence mode="wait">
@@ -998,7 +1021,7 @@ export const DashboardPage: React.FC = () => {
                                 initial={{ opacity: 0, y: 6 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ duration: 0.25, delay: idx * 0.03 }}
-                                onClick={() => setActiveView(row.moduleId)}
+                                onClick={() => goToView(row.moduleId)}
                                 className="hover:bg-[#eef4ff] cursor-pointer transition-colors"
                               >
                                 <td className="py-3.5 px-4 font-semibold text-slate-800 flex items-center space-x-3">

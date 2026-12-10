@@ -134,9 +134,8 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEvaluation }) => {
               {heroContent.metrics.map((metric, idx) => (
                 <div key={idx} className="flex flex-col">
                   <span
-                    className={`text-lg sm:text-2xl xl:text-3xl font-black font-display ${
-                      idx === 1 ? 'text-pryce-blue' : 'text-pryce-navy'
-                    }`}
+                    className={`text-lg sm:text-2xl xl:text-3xl font-black font-display ${idx === 1 ? 'text-pryce-blue' : 'text-pryce-navy'
+                      }`}
                   >
                     {metric.value}
                   </span>

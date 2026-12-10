@@ -47,11 +47,10 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-10 sm:mb-12">
           <button
             onClick={() => setActiveTab('marketingTools')}
-            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${
-              activeTab === 'marketingTools'
+            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${activeTab === 'marketingTools'
                 ? 'bg-pryce-navy text-white shadow-card scale-105'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
+              }`}
           >
             <Megaphone className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-pryce-cyan shrink-0" />
             <span>Marketing Tools (A–E)</span>
@@ -59,11 +58,10 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
 
           <button
             onClick={() => setActiveTab('adminErp')}
-            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${
-              activeTab === 'adminErp'
+            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${activeTab === 'adminErp'
                 ? 'bg-pryce-navy text-white shadow-card scale-105'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
+              }`}
           >
             <Database className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-pryce-cyan shrink-0" />
             <span>Admin & ERP Tools (A–F)</span>
@@ -71,11 +69,10 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
 
           <button
             onClick={() => setActiveTab('kymTraining')}
-            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${
-              activeTab === 'kymTraining'
+            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${activeTab === 'kymTraining'
                 ? 'bg-pryce-navy text-white shadow-card scale-105'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
+              }`}
           >
             <ShieldCheck className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-pryce-cyan shrink-0" />
             <span>KYM & Brand Training</span>
@@ -83,11 +80,10 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
 
           <button
             onClick={() => setActiveTab('shotoraAi')}
-            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${
-              activeTab === 'shotoraAi'
+            className={`flex items-center space-x-1.5 sm:space-x-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all duration-200 ${activeTab === 'shotoraAi'
                 ? 'bg-pryce-navy text-white shadow-card scale-105'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
+              }`}
           >
             <Bot className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-pryce-cyan shrink-0" />
             <span>ShotoraAI Call Center</span>
@@ -136,9 +132,8 @@ export const DetailedOfferings: React.FC<DetailedOfferingsProps> = ({ onOpenEval
                 {marketingPillar.items.map((item, idx) => (
                   <div
                     key={idx}
-                    className={`bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/70 shadow-xs hover:border-pryce-blue/40 transition-colors ${
-                      idx === marketingPillar.items.length - 1 ? 'sm:col-span-2' : ''
-                    }`}
+                    className={`bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/70 shadow-xs hover:border-pryce-blue/40 transition-colors ${idx === marketingPillar.items.length - 1 ? 'sm:col-span-2' : ''
+                      }`}
                   >
                     <div className="w-9 h-9 rounded-xl bg-blue-50 text-pryce-blue flex items-center justify-center mb-3 font-black text-sm">
                       {item.code || `0${idx + 1}`}

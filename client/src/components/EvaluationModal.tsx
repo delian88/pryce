@@ -67,7 +67,7 @@ export const EvaluationModal: React.FC<EvaluationModalProps> = ({
             spread: 70,
             origin: { y: 0.6 }
           });
-        } catch {}
+        } catch { }
       } else {
         const msg = data.errors?.formErrors?.[0] || data.message || 'Please check your inputs.';
         setErrorMsg(msg);

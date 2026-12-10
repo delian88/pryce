@@ -60,8 +60,10 @@ function AppShell() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard/:section" element={<DashboardPage />} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/admin/:tab" element={<AdminDashboardPage />} />
           <Route path="/services/marketing-outsourcing" element={<MarketingOutsourcingPage onOpenEvaluation={handleOpenEvaluation} />} />
           <Route path="/services/sales-rep-outsourcing" element={<SalesRepOutsourcingPage onOpenEvaluation={handleOpenEvaluation} />} />
           <Route path="/services/omnichannel-cx" element={<OmnichannelCxPage onOpenEvaluation={handleOpenEvaluation} />} />
