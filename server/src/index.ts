@@ -13,6 +13,14 @@ import {
   verifyAdminToken
 } from './adminStore.js';
 import {
+  isSmtpConfigured,
+  sendContactConfirmationEmail,
+  sendEmail,
+  sendSubscriptionActivatedEmail,
+  sendWelcomeEmail,
+  verifySmtpConnection
+} from './mailer.js';
+import {
   ALL_MODULES,
   CompanyRecord,
   CompanyStore,
@@ -203,12 +211,26 @@ const activateSubscriptionSchema = z.object({
 });
 
 // Routes
-app.get('/api/health', (_req: Request, res: Response) => {
+app.get('/api/health', async (_req: Request, res: Response) => {
+  let tables: string[] = [];
+  if (isPostgresActive()) {
+    try {
+      const tRes = await getPool()!.query(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name"
+      );
+      tables = tRes.rows.map((r: any) => r.table_name);
+    } catch {
+      tables = [];
+    }
+  }
   res.json({
     status: 'online',
     company: 'Pryce Intercontinental Services Ltd',
     tagline: 'All-in-One Marketing, Sales & ShotoraAI Subscription Platform',
     database: isPostgresActive() ? 'postgresql' : 'json',
+    tablesCount: tables.length,
+    tables,
+    smtpConfigured: isSmtpConfigured(),
     uptime: process.uptime(),
     timestamp: new Date().toISOString()
   });
@@ -246,6 +268,11 @@ app.post('/api/contact', async (req: Request, res: Response): Promise<void> => {
     return;
   }
   const saved = await saveSubmission('contact', parsed.data);
+  sendContactConfirmationEmail({
+    to: parsed.data.email,
+    fullName: parsed.data.fullName,
+    service: parsed.data.service
+  }).catch(() => {});
   res.status(201).json({
     success: true,
     message: 'Thank you for reaching out to Pryce. Our commercial director will contact you within 24 hours.',
@@ -337,6 +364,13 @@ app.post('/api/auth/register', async (req: Request, res: Response): Promise<void
       details: { companyId: company.id, industry: company.industry },
       ipAddress: getClientIp(req)
     });
+
+    sendWelcomeEmail({
+      to: company.email,
+      contactName: company.contactName,
+      companyName: company.companyName,
+      trialEndsAt: company.trialEndsAt
+    }).catch(() => {});
 
     res.status(201).json({
       success: true,
@@ -496,6 +530,14 @@ app.post('/api/dashboard/subscribe', requireAuth, async (req: AuthenticatedReque
       details: { tier: parsed.data.tier, billingCycle: parsed.data.billingCycle, amount },
       ipAddress: getClientIp(req)
     });
+
+    sendSubscriptionActivatedEmail({
+      to: updated.email,
+      contactName: updated.contactName,
+      companyName: updated.companyName,
+      tier: parsed.data.tier,
+      billingCycle: parsed.data.billingCycle
+    }).catch(() => {});
 
     res.json({
       success: true,
@@ -894,6 +936,35 @@ app.patch('/api/admin/payments/:id', requireAdmin, async (req: AuthenticatedRequ
     console.error('[AdminPaymentStatus] Error:', err);
     res.status(500).json({ success: false, message: 'Failed to update payment status.' });
   }
+});
+
+app.post('/api/admin/test-email', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  const to = String(req.body?.to || req.admin!.email).trim();
+  const verify = await verifySmtpConnection();
+  if (!verify.ok) {
+    res.status(400).json({ success: false, message: verify.error || 'SMTP verification failed.' });
+    return;
+  }
+  const result = await sendEmail({
+    to,
+    subject: 'Pryce Postmark SMTP Verification Email',
+    text: 'Your Postmark SMTP integration on gopryce.com is connected and working properly.',
+    html: '<p>Your <strong>Postmark SMTP</strong> integration on <strong>gopryce.com</strong> is connected and working properly.</p>',
+    template: 'admin_test_email'
+  });
+  await adminStore.logAudit({
+    actorType: 'admin',
+    actorEmail: req.admin!.email,
+    action: result.ok ? 'SMTP_TEST_SENT' : 'SMTP_TEST_FAILED',
+    target: to,
+    details: { messageId: result.messageId, error: result.error },
+    ipAddress: getClientIp(req)
+  });
+  if (!result.ok) {
+    res.status(500).json({ success: false, message: result.error || 'Failed to send test email.' });
+    return;
+  }
+  res.json({ success: true, message: `Test email sent to ${to} via Postmark SMTP.`, messageId: result.messageId });
 });
 
 app.get('/api/submissions', async (_req: Request, res: Response) => {

@@ -165,6 +165,8 @@ export const AdminDashboardPage: React.FC = () => {
   });
 
   const [auditFilter, setAuditFilter] = useState<string>('ALL');
+  const [testEmailTo, setTestEmailTo] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
 
   const showNotice = (msg: string, variant: 'success' | 'error' | 'info' = 'success') => {
     toast.notify(msg, variant);
@@ -382,6 +384,27 @@ export const AdminDashboardPage: React.FC = () => {
     if (res.ok) {
       showNotice(`Payment marked as ${status}.`);
       loadAdminData();
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    setSendingTestEmail(true);
+    try {
+      const res = await fetch('/api/admin/test-email', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ to: testEmailTo || undefined })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showNotice(data.message || 'Test email sent via Postmark SMTP!', 'success');
+      } else {
+        showNotice(data.message || 'SMTP test failed.', 'error');
+      }
+    } catch {
+      showNotice('Could not reach SMTP test endpoint.', 'error');
+    } finally {
+      setSendingTestEmail(false);
     }
   };
 
@@ -1037,6 +1060,30 @@ export const AdminDashboardPage: React.FC = () => {
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
                     />
                   </div>
+                </div>
+              </div>
+
+              {/* Postmark SMTP Test Panel */}
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                <div className="text-xs font-bold text-pryce-navy uppercase tracking-wider">
+                  Postmark SMTP Email Verification
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="email"
+                    value={testEmailTo}
+                    onChange={(e) => setTestEmailTo(e.target.value)}
+                    placeholder="Recipient email (defaults to admin email)"
+                    className="flex-1 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button
+                    type="button"
+                    disabled={sendingTestEmail}
+                    onClick={handleSendTestEmail}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-2 rounded-xl disabled:opacity-50 shrink-0"
+                  >
+                    {sendingTestEmail ? 'Sending...' : 'Send Test Email'}
+                  </button>
                 </div>
               </div>
 

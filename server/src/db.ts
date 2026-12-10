@@ -225,6 +225,18 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS email_logs (
+  id TEXT PRIMARY KEY,
+  recipient TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  template TEXT NOT NULL,
+  status TEXT NOT NULL,
+  error_message TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_logs_created_at ON email_logs(created_at DESC);
 `;
 
 export async function initDatabase(): Promise<boolean> {
@@ -244,7 +256,7 @@ export async function initDatabase(): Promise<boolean> {
     await pool.query(sql);
 
     dbConnected = true;
-    console.log('[Pryce DB] Connected to PostgreSQL and verified all 13 production tables.');
+    console.log('[Pryce DB] Connected to PostgreSQL and verified all 14 production tables.');
     return true;
   } catch (err) {
     console.error('[Pryce DB] PostgreSQL connection/migration failed, falling back to JSON storage:', err);
