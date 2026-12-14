@@ -39,7 +39,7 @@ import { useSiteConfig } from '../context/SiteConfigContext';
 import { useToast } from '../context/ToastContext';
 import { AnimatedLogo } from '../components/AnimatedLogo';
 import { TenantOverview } from '../components/tenant/TenantOverview';
-import { SalesOrdersSection, EnquiriesSection, TasksSection, SettingsSection } from '../components/tenant/TenantSections';
+import { SalesOrdersSection, EnquiriesSection, TasksSection, SettingsSection, SETTINGS_TABS } from '../components/tenant/TenantSections';
 import { MarketingHubTabs } from '../components/tenant/MarketingHubTabs';
 import { RolesUsersHub } from '../components/tenant/RolesUsersHub';
 
@@ -140,6 +140,7 @@ export const DashboardPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [marketingMenuOpen, setMarketingMenuOpen] = useState(true);
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showStatusInfo, setShowStatusInfo] = useState(false);
@@ -327,8 +328,18 @@ export const DashboardPage: React.FC = () => {
     return true;
   };
 
+  const canAccessSettingsTab = (tabId: string): boolean => {
+    if (!employee) return true;
+    if (tabId === 'employees') return hasPermission('Manage employees');
+    if (tabId === 'roles') return hasPermission('Manage employees', 'Manage settings');
+    if (tabId === 'social') return hasPermission('Manage campaigns', 'Manage settings');
+    if (tabId === 'billing') return hasPermission('Manage billing');
+    return hasPermission('Manage settings');
+  };
+
   const visibleSidebarItems = SIDEBAR_ITEMS.filter((i) => canAccessNav(i.id));
   const visibleTenantItems = TENANT_ITEMS.filter((i) => canAccessTenant(i.id));
+  const visibleSettingsSubmenu = SETTINGS_TABS.filter((t) => canAccessSettingsTab(t.id));
 
   const activeMeta = SIDEBAR_ITEMS.find((i) => i.id === activeView)!;
   const activeLocked = !isUnlocked(activeView);
@@ -571,30 +582,76 @@ export const DashboardPage: React.FC = () => {
             <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200 mt-6 mb-2 px-3.5">Business</div>
             <nav className="space-y-1">
               {visibleTenantItems.map((item) => {
-            const active = tenantView === item.id;
-            return (
-              <Link
-                key={item.id}
-                to={item.id === 'settings' ? '/dashboard/settings/profile' : `/dashboard/${item.id}`}
-                onClick={() => setMobileSidebarOpen(false)}
-                className={`relative w-full flex items-center px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors ${
-                  active ? 'text-white font-bold' : 'text-blue-100/90 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                {active && (
-                  <motion.div
-                    layoutId="activeSidebarPill"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 bg-white/20 backdrop-blur-xs rounded-xl border border-white/15 shadow-xs"
-                  />
-                )}
-                <span className="relative z-10 flex items-center space-x-3 min-w-0">
-                  {item.icon}
-                  <span className="truncate">{item.label}</span>
-                </span>
-              </Link>
-            );
-          })}
+                const active = tenantView === item.id;
+                const isSettings = item.id === 'settings';
+                const activeSettingsSub = sub || 'profile';
+                return (
+                  <div key={item.id} className="space-y-1">
+                    <Link
+                      to={isSettings ? '/dashboard/settings/profile' : `/dashboard/${item.id}`}
+                      onClick={() => {
+                        if (isSettings) setSettingsMenuOpen(true);
+                        setMobileSidebarOpen(false);
+                      }}
+                      className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors ${
+                        active ? 'text-white font-bold' : 'text-blue-100/90 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {active && (
+                        <motion.div
+                          layoutId="activeSidebarPill"
+                          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                          className="absolute inset-0 bg-white/20 backdrop-blur-xs rounded-xl border border-white/15 shadow-xs"
+                        />
+                      )}
+                      <span className="relative z-10 flex items-center space-x-3 min-w-0">
+                        {item.icon}
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {isSettings && visibleSettingsSubmenu.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setSettingsMenuOpen((prev) => !prev);
+                          }}
+                          className="relative z-10 p-0.5 rounded hover:bg-white/15 shrink-0"
+                          aria-label="Toggle Business Settings submenu"
+                        >
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                              settingsMenuOpen ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+                      )}
+                    </Link>
+
+                    {isSettings && visibleSettingsSubmenu.length > 0 && (settingsMenuOpen || active) && (
+                      <div className="pl-7 pr-2 space-y-0.5">
+                        {visibleSettingsSubmenu.map((st) => {
+                          const subActive = active && activeSettingsSub === st.id;
+                          return (
+                            <Link
+                              key={st.id}
+                              to={`/dashboard/settings/${st.id}`}
+                              onClick={() => setMobileSidebarOpen(false)}
+                              className={`block px-3 py-1.5 rounded-lg text-xs transition-colors truncate ${
+                                subActive
+                                  ? 'bg-white/20 text-white font-bold'
+                                  : 'text-blue-100/80 hover:text-white hover:bg-white/10'
+                              }`}
+                            >
+                              {st.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </nav>
           </>
         )}
