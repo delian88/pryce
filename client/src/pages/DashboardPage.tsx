@@ -41,6 +41,7 @@ import { AnimatedLogo } from '../components/AnimatedLogo';
 import { TenantOverview } from '../components/tenant/TenantOverview';
 import { SalesOrdersSection, EnquiriesSection, TasksSection, SettingsSection } from '../components/tenant/TenantSections';
 import { MarketingHubTabs } from '../components/tenant/MarketingHubTabs';
+import { RolesUsersHub } from '../components/tenant/RolesUsersHub';
 
 type NavView = 'overview' | ModuleId;
 
@@ -118,6 +119,7 @@ const TENANT_ITEMS: { id: string; label: string; description: string; icon: Reac
   { id: 'sales', label: 'Sales & Orders', description: 'Record sales, track orders and monitor revenue', icon: <Wallet className="w-4 h-4 shrink-0" /> },
   { id: 'enquiries', label: 'Customer Enquiries', description: 'Log enquiries and see how ShotoraAI and your team resolve them', icon: <MessageSquare className="w-4 h-4 shrink-0" /> },
   { id: 'tasks', label: 'Tasks & Team Activity', description: 'Pending tasks and marketing team activity log', icon: <ListChecks className="w-4 h-4 shrink-0" /> },
+  { id: 'team', label: 'Users & Roles', description: 'Create company users, manage roles, and assign granular permissions', icon: <ShieldCheck className="w-4 h-4 shrink-0" /> },
   { id: 'settings', label: 'Business Settings', description: 'Company profile, branches, employees, roles, brand and billing', icon: <Building2 className="w-4 h-4 shrink-0" /> }
 ];
 
@@ -320,6 +322,7 @@ export const DashboardPage: React.FC = () => {
     if (id === 'sales') return hasPermission('Manage sales', 'Manage orders');
     if (id === 'enquiries') return hasPermission('Handle enquiries');
     if (id === 'tasks') return hasPermission('View dashboard');
+    if (id === 'team') return hasPermission('Manage employees', 'Manage settings');
     if (id === 'settings') return hasPermission('Manage settings', 'Manage employees', 'Manage billing', 'Manage campaigns');
     return true;
   };
@@ -907,6 +910,7 @@ export const DashboardPage: React.FC = () => {
               {tenantView === 'sales' && <SalesOrdersSection marketers={marketerNames} />}
               {tenantView === 'enquiries' && <EnquiriesSection />}
               {tenantView === 'tasks' && <TasksSection marketers={marketerNames} />}
+              {tenantView === 'team' && <RolesUsersHub initialTab={sub === 'roles' ? 'roles' : 'users'} />}
               {tenantView === 'settings' && (
                 <SettingsSection
                   sub={sub || 'profile'}

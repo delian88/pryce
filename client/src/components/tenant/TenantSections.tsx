@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Upload, Save, ArrowUpRight, Building2 } from 'lucide-react';
-import { RecordManager, RecordField, RecordColumn, StatusBadge } from './RecordManager';
+import { RecordManager, StatusBadge } from './RecordManager';
+import { RolesPermissionsManager, UsersAccessManager } from './RolesUsersHub';
 import { tenantFetch } from '../../lib/tenantApi';
 import { useToast } from '../../context/ToastContext';
 import { useSiteConfig } from '../../context/SiteConfigContext';
@@ -262,7 +263,7 @@ export const SettingsSection: React.FC<SettingsProps> = ({ sub, companyName, ema
   const canTab = (id: string) => {
     if (!employee) return true;
     if (id === 'employees') return hasPermission('Manage employees');
-    if (id === 'roles') return false;
+    if (id === 'roles') return hasPermission('Manage employees', 'Manage settings');
     if (id === 'social') return hasPermission('Manage campaigns', 'Manage settings');
     if (id === 'billing') return hasPermission('Manage billing');
     return hasPermission('Manage settings');
@@ -453,66 +454,9 @@ export const SettingsSection: React.FC<SettingsProps> = ({ sub, companyName, ema
       />
     );
   } else if (sub === 'employees') {
-    content = (
-      <RecordManager
-        kind="employee"
-        title="Employee Management"
-        subtitle="Your internal staff. Set an email and password to let an employee sign in at /login with their role permissions."
-        addLabel="Add Employee"
-        emptyText="No employees added yet."
-        dynamicOptions={{ role: roles.names, department: departments.names, branch: branches.names }}
-        fields={[
-          { key: 'name', label: 'Full name', required: true },
-          { key: 'email', label: 'Work Email', type: 'email', placeholder: 'employee@company.com' },
-          { key: 'phone', label: 'Phone' },
-          { key: 'jobTitle', label: 'Job title' },
-          { key: 'role', label: 'Role', type: 'select' },
-          { key: 'department', label: 'Department', type: 'select' },
-          { key: 'branch', label: 'Branch', type: 'select' },
-          { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Invited', 'Inactive'] },
-          {
-            key: 'password',
-            label: 'Portal Login Password (min 8 chars)',
-            type: 'password',
-            placeholder: 'Set password to grant employee login access',
-            span: 2
-          }
-        ]}
-        columns={[
-          { key: 'name', label: 'Name' },
-          { key: 'email', label: 'Email' },
-          { key: 'role', label: 'Role' },
-          { key: 'department', label: 'Department' },
-          { key: 'loginEnabled', label: 'Portal Login', render: (d) => <StatusBadge value={d.loginEnabled ? 'Enabled' : 'No Login'} /> },
-          { key: 'status', label: 'Status', render: (d) => <StatusBadge value={d.status || 'Active'} /> }
-        ]}
-      />
-    );
+    content = <UsersAccessManager />;
   } else if (sub === 'roles') {
-    content = (
-      <RecordManager
-        kind="role"
-        title="Roles & Permissions"
-        subtitle="Define what each role can do. Assign roles to employees."
-        addLabel="Create Role"
-        emptyText="No roles defined yet."
-        onChanged={roles.reload}
-        fields={[
-          { key: 'name', label: 'Role name', required: true },
-          { key: 'description', label: 'Description' },
-          { key: 'permissions', label: 'Permissions', type: 'multicheck', options: PERMISSIONS }
-        ]}
-        columns={[
-          { key: 'name', label: 'Role' },
-          { key: 'description', label: 'Description' },
-          {
-            key: 'permissions',
-            label: 'Permissions',
-            render: (d) => <span className="text-xs text-slate-500">{(d.permissions || []).length} granted</span>
-          }
-        ]}
-      />
-    );
+    content = <RolesPermissionsManager onRolesChanged={roles.reload} />;
   } else if (sub === 'hours' && profile) {
     content = panel(
       'Business Operating Hours',

@@ -939,12 +939,14 @@ function assertKindPermission(req: AuthenticatedRequest, res: Response, kind: Re
   return false;
 }
 
-/** Prevent privilege escalation: employees may only assign roles within their own permissions. */
-async function canAssignRole(req: AuthenticatedRequest, roleName: string): Promise<boolean> {
+/** Prevent privilege escalation: employees may only assign roles/permissions within their own permissions. */
+async function canAssignRole(req: AuthenticatedRequest, roleName: string, extraPerms: string[] = []): Promise<boolean> {
   if (!req.employee) return true;
+  const mine = new Set(req.permissions || []);
+  if (extraPerms.some((p) => !mine.has(p))) return false;
   if (!roleName) return true;
   const granted = await tenantStore.permissionsForRole(req.company!.id, roleName);
-  return granted.every((p) => (req.permissions || []).includes(p));
+  return granted.every((p) => mine.has(p));
 }
 
 /** Create / update / remove the employee's sign-in credentials alongside their record. */
@@ -975,6 +977,20 @@ async function syncEmployeeLogin(
   return { ok: true };
 }
 
+app.post('/api/tenant/roles/seed-defaults', requireAuth, requirePermission('Manage employees', 'Manage settings'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (req.employee) {
+      res.status(403).json({ success: false, message: 'Only the company owner can restore all default system roles.' });
+      return;
+    }
+    const records = await tenantStore.ensureDefaultRoles(req.company!.id, true);
+    res.json({ success: true, records, message: 'Default roles and permissions restored.' });
+  } catch (err) {
+    console.error('[SeedRoles] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to restore default roles.' });
+  }
+});
+
 app.get('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const kind = parseRecordKind(req.params.kind);
   if (!kind) {
@@ -983,7 +999,10 @@ app.get('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedReque
   }
   if (!assertKindPermission(req, res, kind, 'read')) return;
   try {
-    const records = await tenantStore.listRecords(req.company!.id, kind);
+    const records =
+      kind === 'role'
+        ? await tenantStore.ensureDefaultRoles(req.company!.id)
+        : await tenantStore.listRecords(req.company!.id, kind);
     res.json({ success: true, records });
   } catch (err) {
     console.error('[TenantRecords] Error:', err);
@@ -1010,9 +1029,17 @@ app.post('/api/tenant/records/:kind', requireAuth, async (req: AuthenticatedRequ
     return;
   }
   try {
+    if (kind === 'role' && req.employee) {
+      const requested: string[] = Array.isArray(data.permissions) ? data.permissions : [];
+      if (requested.some((p) => !(req.permissions || []).includes(p))) {
+        denyPermission(res, ['permissions you hold yourself']);
+        return;
+      }
+    }
     if (kind === 'employee') {
-      if (!(await canAssignRole(req, String(data.role || '')))) {
-        denyPermission(res, ['a role within your own permissions']);
+      const extra: string[] = Array.isArray(data.extraPermissions) ? data.extraPermissions : [];
+      if (!(await canAssignRole(req, String(data.role || ''), extra))) {
+        denyPermission(res, ['a role and permissions within your own permissions']);
         return;
       }
       const check = await syncEmployeeLogin(req, res, null, data, password);
@@ -1058,9 +1085,17 @@ app.put('/api/tenant/records/:kind/:id', requireAuth, async (req: AuthenticatedR
   }
   try {
     const recordId = String(req.params.id);
+    if (kind === 'role' && req.employee) {
+      const requested: string[] = Array.isArray(data.permissions) ? data.permissions : [];
+      if (requested.some((p) => !(req.permissions || []).includes(p))) {
+        denyPermission(res, ['permissions you hold yourself']);
+        return;
+      }
+    }
     if (kind === 'employee') {
-      if (!(await canAssignRole(req, String(data.role || '')))) {
-        denyPermission(res, ['a role within your own permissions']);
+      const extra: string[] = Array.isArray(data.extraPermissions) ? data.extraPermissions : [];
+      if (!(await canAssignRole(req, String(data.role || ''), extra))) {
+        denyPermission(res, ['a role and permissions within your own permissions']);
         return;
       }
       const check = await syncEmployeeLogin(req, res, recordId, data, password);

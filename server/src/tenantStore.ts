@@ -57,6 +57,63 @@ export const PERMISSIONS = [
   'Manage billing'
 ] as const;
 
+export const DEFAULT_ROLES: { name: string; description: string; permissions: string[]; isSystem?: boolean }[] = [
+  {
+    name: 'Company Admin',
+    description: 'Full access across all workspace modules, team users, roles, settings, and billing.',
+    permissions: [...PERMISSIONS],
+    isSystem: true
+  },
+  {
+    name: 'Marketing Manager',
+    description: 'Plans and approves campaigns, manages marketers, social media, AI Content Studio, and reports.',
+    permissions: ['View dashboard', 'Manage campaigns', 'Manage marketers', 'Manage CRM & leads', 'View reports'],
+    isSystem: true
+  },
+  {
+    name: 'Sales Manager',
+    description: 'Oversees sales pipeline, orders, CRM leads, marketer performance, and revenue reports.',
+    permissions: ['View dashboard', 'Manage sales', 'Manage orders', 'Manage CRM & leads', 'Manage marketers', 'View reports'],
+    isSystem: true
+  },
+  {
+    name: 'Sales Representative',
+    description: 'Manages assigned leads, records sales, and tracks customer orders.',
+    permissions: ['View dashboard', 'Manage sales', 'Manage orders', 'Manage CRM & leads'],
+    isSystem: true
+  },
+  {
+    name: 'Field Marketer',
+    description: 'Executes campaigns, updates marketing tasks, and logs new CRM prospects.',
+    permissions: ['View dashboard', 'Manage campaigns', 'Manage CRM & leads'],
+    isSystem: true
+  },
+  {
+    name: 'Inventory & Operations Manager',
+    description: 'Controls warehouse stock, product movement allocations, orders, and operations reports.',
+    permissions: ['View dashboard', 'Manage inventory', 'Manage orders', 'View reports'],
+    isSystem: true
+  },
+  {
+    name: 'Customer Support Agent',
+    description: 'Handles customer enquiries, ShotoraAI channels, social inbox, and order follow-ups.',
+    permissions: ['View dashboard', 'Handle enquiries', 'Manage orders'],
+    isSystem: true
+  },
+  {
+    name: 'Finance & Billing Officer',
+    description: 'Manages company subscription billing, payment settings, sales records, and financial reports.',
+    permissions: ['View dashboard', 'Manage sales', 'Manage billing', 'View reports'],
+    isSystem: true
+  },
+  {
+    name: 'Analyst / Viewer',
+    description: 'Read-only access to the workspace dashboard and performance reports.',
+    permissions: ['View dashboard', 'View reports'],
+    isSystem: true
+  }
+];
+
 /** Permission needed to read / write each tenant record kind. */
 export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: string[] }> = {
   sale: { read: ['Manage sales'], write: ['Manage sales'] },
@@ -67,7 +124,7 @@ export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: strin
   branch: { read: ['Manage settings', 'Manage employees'], write: ['Manage settings'] },
   department: { read: ['Manage settings', 'Manage employees'], write: ['Manage settings'] },
   employee: { read: ['Manage employees'], write: ['Manage employees'] },
-  role: { read: ['Manage employees', 'Manage settings'], write: [] },
+  role: { read: ['Manage employees', 'Manage settings'], write: ['Manage employees', 'Manage settings'] },
   social: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
   campaign: { read: ['Manage campaigns', 'View dashboard', 'View reports'], write: ['Manage campaigns'] },
   email_campaign: { read: ['Manage campaigns', 'View reports'], write: ['Manage campaigns'] },
@@ -411,15 +468,33 @@ export class TenantStore {
     }
   }
 
+  /** Auto-seed all default roles for a company when none exist (or restore missing defaults). */
+  async ensureDefaultRoles(companyId: string, restoreMissing = false): Promise<TenantRecord[]> {
+    const existing = await this.listRecords(companyId, 'role');
+    if (existing.length > 0 && !restoreMissing) return existing;
+    const existingNames = new Set(existing.map((r) => String(r.data.name || '').trim().toLowerCase()));
+    for (const def of DEFAULT_ROLES) {
+      if (!existingNames.has(def.name.toLowerCase())) {
+        await this.createRecord(companyId, 'role', {
+          name: def.name,
+          description: def.description,
+          permissions: def.permissions,
+          isSystem: Boolean(def.isSystem)
+        });
+      }
+    }
+    return this.listRecords(companyId, 'role');
+  }
+
   /** Permissions granted by a role name within a company. */
   async permissionsForRole(companyId: string, roleName: string): Promise<string[]> {
-    const roles = await this.listRecords(companyId, 'role');
+    const roles = await this.ensureDefaultRoles(companyId);
     const role = roles.find((r) => String(r.data.name || '').toLowerCase() === roleName.trim().toLowerCase());
     const perms: string[] = Array.isArray(role?.data.permissions) ? role!.data.permissions : [];
     return perms.filter((p) => (PERMISSIONS as readonly string[]).includes(p));
   }
 
-  /** Resolve the live employee identity + permissions, or null if revoked / inactive. */
+  /** Resolve the live employee identity + permissions (role + optional per-user extraPermissions). */
   async resolveEmployee(companyId: string, recordId: string): Promise<EmployeeContext | null> {
     const employees = await this.listRecords(companyId, 'employee');
     const rec = employees.find((e) => e.id === recordId);
@@ -427,12 +502,17 @@ export class TenantStore {
     if (String(rec.data.status || 'Active') === 'Inactive') return null;
     if (!(await this.hasEmployeeLogin(recordId))) return null;
     const role = String(rec.data.role || '');
+    const rolePerms = role ? await this.permissionsForRole(companyId, role) : [];
+    const extra: string[] = Array.isArray(rec.data.extraPermissions)
+      ? rec.data.extraPermissions.filter((p: string) => (PERMISSIONS as readonly string[]).includes(p))
+      : [];
+    const merged = Array.from(new Set([...rolePerms, ...extra]));
     return {
       id: rec.id,
       name: String(rec.data.name || ''),
       email: String(rec.data.email || ''),
       role,
-      permissions: role ? await this.permissionsForRole(companyId, role) : []
+      permissions: merged
     };
   }
 
