@@ -19,7 +19,8 @@ export const RECORD_KINDS = [
   'collateral',
   'social_post',
   'social_inbox',
-  'ai_content'
+  'ai_content',
+  'marketer_kym'
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -39,7 +40,8 @@ export const REQUIRED_FIELDS: Record<RecordKind, string[]> = {
   collateral: ['title'],
   social_post: ['platform', 'caption'],
   social_inbox: ['platform', 'author', 'message'],
-  ai_content: ['tool', 'output']
+  ai_content: ['tool', 'output'],
+  marketer_kym: ['fullName', 'email']
 };
 
 export const PERMISSIONS = [
@@ -131,7 +133,8 @@ export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: strin
   collateral: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
   social_post: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
   social_inbox: { read: ['Manage campaigns', 'Handle enquiries', 'View dashboard'], write: ['Manage campaigns', 'Handle enquiries'] },
-  ai_content: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] }
+  ai_content: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
+  marketer_kym: { read: ['Manage marketers', 'View dashboard'], write: ['Manage marketers'] }
 };
 
 export interface EmployeeContext {

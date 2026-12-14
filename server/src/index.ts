@@ -828,13 +828,15 @@ function cleanRecordData(input: unknown, kind?: RecordKind): Record<string, any>
   const isCollateral = kind === 'collateral';
   const isSocialPost = kind === 'social_post';
   const isAiContent = kind === 'ai_content';
+  const isMarketerKym = kind === 'marketer_kym';
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(key)) continue;
     if (typeof value === 'string') {
       const limit =
         (isCollateral && ['logoUrl', 'bgImage'].includes(key)) ||
         (isSocialPost && key === 'videoUrl') ||
-        (isAiContent && key === 'imageUrl')
+        (isAiContent && key === 'imageUrl') ||
+        (isMarketerKym && ['passportPhoto', 'govIdDoc', 'proofOfAddressDoc', 'signedNdaDoc'].includes(key))
           ? 1_200_000
           : isAiContent && key === 'output'
           ? 20_000
@@ -1422,6 +1424,204 @@ app.post('/api/tenant/ai/image', requireAuth, requirePermission('Manage campaign
   } catch (err) {
     console.error('[AiStudio] Image generation error:', err);
     res.status(500).json({ success: false, message: 'Failed to generate image right now. Please try again.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Marketer Recruitment, Self-Service KYM & Document Verification
+// ---------------------------------------------------------------------------
+app.post('/api/tenant/marketers/recruit', requireAuth, requirePermission('Manage marketers'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const body = req.body || {};
+    const fullName = String(body.fullName || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!fullName || !email) {
+      res.status(400).json({ success: false, message: 'Marketer full name and work email are required.' });
+      return;
+    }
+    if (password && password.length < 8) {
+      res.status(400).json({ success: false, message: 'Marketer portal password must be at least 8 characters.' });
+      return;
+    }
+
+    // Check email clash if creating portal login
+    if (password) {
+      const ownerClash = await companyStore.findByEmail(email);
+      const loginClash = await tenantStore.findEmployeeLoginByEmail(email);
+      if (ownerClash || loginClash) {
+        res.status(409).json({ success: false, message: 'That email already has an active portal login.' });
+        return;
+      }
+    }
+
+    const qrId = `PRY-${Math.floor(100000 + Math.random() * 900000)}`;
+    const cleaned = cleanRecordData({ ...body, password: undefined }, 'marketer_kym') || {};
+    const hasDocs = Boolean(cleaned.passportPhoto || cleaned.govIdDoc || cleaned.proofOfAddressDoc || cleaned.signedNdaDoc);
+    const kymStatus = hasDocs ? 'Under Review' : 'Pending Submission';
+
+    // 1. Save full recruiter & KYM dossier
+    const kymRecord = await tenantStore.createRecord(req.company!.id, 'marketer_kym', {
+      ...cleaned,
+      fullName,
+      email,
+      qrId,
+      role: String(body.role || 'Field Marketer').trim(),
+      territory: String(body.territory || 'Assigned Territory').trim(),
+      kymStatus,
+      loginEnabled: Boolean(password),
+      recruitedBy: req.employee?.email || req.company!.email
+    });
+
+    // 2. Sync into core marketers workspace table so Overview KPIs & leaderboards stay live
+    await companyStore.addWorkspaceRecord(req.company!, 'recruitment-kym', {
+      name: fullName,
+      role: String(body.role || 'Field Marketer').trim(),
+      territory: String(body.territory || 'Assigned Territory').trim(),
+      qrId
+    });
+
+    // 3. Provision marketer portal login (Field Marketer role) so they can sign in & complete KYM
+    if (password) {
+      await tenantStore.ensureDefaultRoles(req.company!.id);
+      const empRec = await tenantStore.createRecord(req.company!.id, 'employee', {
+        name: fullName,
+        email,
+        phone: String(body.phone || '').trim(),
+        jobTitle: String(body.role || 'Field Marketer').trim(),
+        role: 'Field Marketer',
+        department: String(body.department || 'Marketing').trim(),
+        branch: String(body.territory || '').trim(),
+        status: 'Active',
+        loginEnabled: true,
+        isMarketer: true
+      });
+      await tenantStore.setEmployeeLogin(req.company!.id, empRec.id, email, hashPassword(password));
+    }
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: 'MARKETER_RECRUITED',
+      target: fullName,
+      details: { email, qrId, loginEnabled: Boolean(password) },
+      ipAddress: getClientIp(req)
+    });
+
+    const refreshedCompany = await companyStore.findById(req.company!.id);
+    res.status(201).json({
+      success: true,
+      record: kymRecord,
+      company: refreshedCompany ? sanitizeCompany(refreshedCompany) : null,
+      message: password
+        ? `${fullName} recruited and portal login created! They can now sign in at /login to submit KYM documents.`
+        : `${fullName} recruited and added to your KYM roster.`
+    });
+  } catch (err) {
+    console.error('[RecruitMarketer] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to recruit marketer.' });
+  }
+});
+
+app.get('/api/tenant/my-kym', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const email = (req.employee?.email || req.company!.email).trim().toLowerCase();
+    const list = await tenantStore.listRecords(req.company!.id, 'marketer_kym');
+    const mine = list.find((r) => String(r.data.email || '').trim().toLowerCase() === email) || null;
+    res.json({ success: true, record: mine });
+  } catch (err) {
+    console.error('[MyKym] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to load your KYM profile.' });
+  }
+});
+
+app.put('/api/tenant/my-kym', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const email = (req.employee?.email || req.company!.email).trim().toLowerCase();
+    const fullName = req.employee?.name || req.company!.contactName;
+    const cleaned = cleanRecordData(req.body, 'marketer_kym') || {};
+    const list = await tenantStore.listRecords(req.company!.id, 'marketer_kym');
+    const existing = list.find((r) => String(r.data.email || '').trim().toLowerCase() === email);
+
+    const merged: Record<string, any> = {
+      ...(existing?.data || {}),
+      ...cleaned,
+      email,
+      fullName: String(cleaned.fullName || existing?.data.fullName || fullName).trim(),
+      qrId: existing?.data.qrId || `PRY-${Math.floor(100000 + Math.random() * 900000)}`
+    };
+
+    // Automatically move to Under Review when marketer submits documents (unless already Verified)
+    const hasDocs = Boolean(merged.passportPhoto || merged.govIdDoc || merged.proofOfAddressDoc || merged.signedNdaDoc);
+    if (merged.kymStatus !== 'Verified') {
+      merged.kymStatus = hasDocs ? 'Under Review' : 'Pending Submission';
+    }
+    merged.submittedAt = new Date().toISOString();
+
+    const record = existing
+      ? await tenantStore.updateRecord(req.company!.id, 'marketer_kym', existing.id, merged)
+      : await tenantStore.createRecord(req.company!.id, 'marketer_kym', merged);
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: email,
+      action: 'MARKETER_KYM_SUBMITTED',
+      target: merged.fullName,
+      details: { kymStatus: merged.kymStatus, hasDocs },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({ success: true, record, message: 'Your details and KYM verification documents have been submitted!' });
+  } catch (err) {
+    console.error('[MyKymUpdate] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to save KYM submission.' });
+  }
+});
+
+app.patch('/api/tenant/marketers/:id/kym-status', requireAuth, requirePermission('Manage marketers'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const { status, reviewNote } = req.body || {};
+    if (!['Pending Submission', 'Under Review', 'Verified', 'Resubmit Required'].includes(status)) {
+      res.status(400).json({ success: false, message: 'Invalid KYM status.' });
+      return;
+    }
+    const id = String(req.params.id);
+    const list = await tenantStore.listRecords(req.company!.id, 'marketer_kym');
+    const existing = list.find((r) => r.id === id);
+    if (!existing) {
+      res.status(404).json({ success: false, message: 'Marketer KYM record not found.' });
+      return;
+    }
+
+    const updated = await tenantStore.updateRecord(req.company!.id, 'marketer_kym', id, {
+      ...existing.data,
+      kymStatus: status,
+      reviewNote: String(reviewNote || '').trim(),
+      reviewedBy: req.employee?.email || req.company!.email,
+      reviewedAt: new Date().toISOString()
+    });
+
+    // Also update core marketers table kym_status in PostgreSQL if matched by qr_id or name
+    if (isPostgresActive() && existing.data.qrId) {
+      await getPool()!.query(
+        'UPDATE marketers SET kym_status = $1 WHERE company_id = $2 AND qr_id = $3',
+        [status === 'Verified' ? 'Verified' : 'Pending', req.company!.id, existing.data.qrId]
+      );
+    }
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: 'MARKETER_KYM_REVIEWED',
+      target: String(existing.data.fullName || id),
+      details: { status, reviewNote },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({ success: true, record: updated, message: `Marketer KYM marked as ${status}.` });
+  } catch (err) {
+    console.error('[ReviewKym] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to update KYM status.' });
   }
 });
 
