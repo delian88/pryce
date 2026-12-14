@@ -144,6 +144,7 @@ export const DashboardPage: React.FC = () => {
   const [marketingMenuOpen, setMarketingMenuOpen] = useState(true);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [recruitModalTrigger, setRecruitModalTrigger] = useState(0);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showStatusInfo, setShowStatusInfo] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'growth' | 'scale' | 'enterprise'>('scale');
@@ -187,6 +188,10 @@ export const DashboardPage: React.FC = () => {
     const target: ModuleId = activeView === 'overview' ? 'recruitment-kym' : activeView;
     if (!isUnlocked(target)) {
       setShowUpgradeModal(true);
+      return;
+    }
+    if (activeView === 'recruitment-kym') {
+      setRecruitModalTrigger((n) => n + 1);
       return;
     }
     setCreateTarget(target);
@@ -1261,7 +1266,7 @@ export const DashboardPage: React.FC = () => {
                   {/* VIEW 1: RECRUITMENT & KYM */}
                   {activeView === 'recruitment-kym' && (
                     <div className="space-y-6">
-                      <RecruitmentKymHub searchQuery={searchQuery} />
+                      <RecruitmentKymHub searchQuery={searchQuery} openRecruitTrigger={recruitModalTrigger} />
                       {filteredMarketers.length > 0 && (
                         <div className="overflow-x-auto pt-4 border-t border-slate-100">
                           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
@@ -1541,8 +1546,11 @@ export const DashboardPage: React.FC = () => {
               transition={{ type: 'spring', stiffness: 360, damping: 28 }}
               className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden"
             >
-              <div className="bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] px-6 py-4 text-white flex items-center justify-between">
-                <h3 className="font-bold text-base">Add Record</h3>
+              <div className="bg-gradient-to-r from-[#2563eb] to-pryce-navy px-6 py-4 text-white flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-base text-white">Add Record</h3>
+                  <p className="text-[11px] text-blue-100 mt-0.5">Save a new entry to your company workspace</p>
+                </div>
                 <button onClick={() => setShowCreateModal(false)} className="text-white/80 hover:text-white">
                   <X className="w-5 h-5" />
                 </button>
@@ -1554,7 +1562,7 @@ export const DashboardPage: React.FC = () => {
                   <select
                     value={createTarget}
                     onChange={(e) => setCreateTarget(e.target.value as ModuleId)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                    className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-100"
                   >
                     {access.unlockedModules.map((m) => (
                       <option key={m} value={m}>
@@ -1565,27 +1573,52 @@ export const DashboardPage: React.FC = () => {
                 </div>
 
                 {createTarget === 'recruitment-kym' && (
-                  <>
-                    <input
-                      required
-                      placeholder="Marketer full name"
-                      value={marketerForm.name}
-                      onChange={(e) => setMarketerForm({ ...marketerForm, name: e.target.value })}
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                    />
-                    <input
-                      placeholder="Role (e.g. Field Marketer / BDR)"
-                      value={marketerForm.role}
-                      onChange={(e) => setMarketerForm({ ...marketerForm, role: e.target.value })}
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                    />
-                    <input
-                      placeholder="Territory (e.g. Lagos / Abuja)"
-                      value={marketerForm.territory}
-                      onChange={(e) => setMarketerForm({ ...marketerForm, territory: e.target.value })}
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                    />
-                  </>
+                  <div className="space-y-3">
+                    <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 flex items-center justify-between gap-3">
+                      <div className="text-xs text-slate-600">
+                        Need guarantor, bank details, KYM documents &amp; marketer login?
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowCreateModal(false);
+                          navigate('/dashboard/recruitment-kym');
+                          setRecruitModalTrigger((n) => n + 1);
+                        }}
+                        className="shrink-0 bg-[#2563eb] text-white text-[11px] font-bold px-3 py-1.5 rounded-full"
+                      >
+                        Full Form
+                      </button>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Marketer Full Name *</label>
+                      <input
+                        required
+                        placeholder="e.g. Chinedu Okafor"
+                        value={marketerForm.name}
+                        onChange={(e) => setMarketerForm({ ...marketerForm, name: e.target.value })}
+                        className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#2563eb]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Role</label>
+                      <input
+                        placeholder="e.g. Field Marketer / BDR"
+                        value={marketerForm.role}
+                        onChange={(e) => setMarketerForm({ ...marketerForm, role: e.target.value })}
+                        className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#2563eb]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Assigned Territory</label>
+                      <input
+                        placeholder="e.g. Lagos / Abuja"
+                        value={marketerForm.territory}
+                        onChange={(e) => setMarketerForm({ ...marketerForm, territory: e.target.value })}
+                        className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#2563eb]"
+                      />
+                    </div>
+                  </div>
                 )}
 
                 {createTarget === 'crm-erp' && (

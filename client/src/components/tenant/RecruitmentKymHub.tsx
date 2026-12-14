@@ -129,7 +129,10 @@ const DocPreviewCard: React.FC<{ label: string; src?: string }> = ({ label, src 
 );
 
 /* ========================= 1. COMPANY RECRUITMENT & KYM HUB ========================= */
-export const RecruitmentKymHub: React.FC<{ searchQuery?: string }> = ({ searchQuery = '' }) => {
+export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrigger?: number }> = ({
+  searchQuery = '',
+  openRecruitTrigger = 0
+}) => {
   const { refreshProfile } = useAuth();
   const toast = useToast();
   const { records, loading, reload } = useTenantRecords('marketer_kym');
@@ -143,6 +146,14 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string }> = ({ searchQu
   const [inspectRow, setInspectRow] = useState<TenantRecordRow | null>(null);
   const [reviewNote, setReviewNote] = useState('');
   const [reviewing, setReviewing] = useState(false);
+
+  useEffect(() => {
+    if (openRecruitTrigger > 0) {
+      setForm(emptyRecruitForm());
+      setShowPass(false);
+      setShowRecruitModal(true);
+    }
+  }, [openRecruitTrigger]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
