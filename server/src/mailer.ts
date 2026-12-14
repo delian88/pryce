@@ -316,3 +316,67 @@ export async function sendContactConfirmationEmail(params: {
   `;
   return sendEmail({ to: params.to, subject, text, html, template: 'contact_confirmation' });
 }
+
+export async function sendMarketerWelcomeEmail(params: {
+  to: string;
+  fullName: string;
+  companyName: string;
+  portalRole: string;
+  qrId: string;
+  password: string;
+  isResend?: boolean;
+}) {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const subject = params.isResend
+    ? `Your Portal Login Credentials — ${params.companyName} | Pryce`
+    : `Welcome to ${params.companyName} on Pryce — Your Login & KYM Instructions`;
+
+  const intro = params.isResend
+    ? `Here are your portal login credentials for <strong>${esc(params.companyName)}</strong> on Pryce.`
+    : `Welcome aboard! You have been onboarded to <strong>${esc(params.companyName)}</strong> on the Pryce platform. Use the login credentials below to sign in, update your profile, and submit your KYM verification documents.`;
+
+  const text = `Hi ${params.fullName},\n\n${
+    params.isResend
+      ? `Here are your login credentials for ${params.companyName} on Pryce.`
+      : `Welcome to ${params.companyName} on Pryce! Sign in to complete your profile and submit your KYM documents.`
+  }\n\nPortal URL: https://gopryce.com/login\nEmail: ${params.to}\nPassword: ${params.password}\nAssigned Role: ${params.portalRole}\nMarketer ID: ${params.qrId}\n\nOnce logged in, open "My KYM & Verification" in the sidebar to upload your verification documents.`;
+
+  const html = `
+    <div style="font-family: Arial, Helvetica, sans-serif; max-width: 620px; margin: 0 auto; color: #1e293b; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #2563eb, #1e1b6e); padding: 28px; color: #ffffff;">
+        <div style="font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; opacity: 0.85;">${esc(params.companyName)} · Pryce Workspace</div>
+        <h2 style="margin: 8px 0 0; font-size: 22px; color: #ffffff;">${
+          params.isResend ? 'Your Marketer Portal Login Credentials' : `Welcome to ${esc(params.companyName)}!`
+        }</h2>
+      </div>
+      <div style="padding: 28px; font-size: 14px; line-height: 1.65;">
+        <p style="margin-top: 0;">Hi <strong>${esc(params.fullName)}</strong>,</p>
+        <p>${intro}</p>
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px 20px; margin: 20px 0;">
+          <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.8px; color: #2563eb; margin-bottom: 10px;">Your Portal Login Details</div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr><td style="padding: 4px 0; color: #64748b; width: 130px;">Login URL:</td><td style="padding: 4px 0;"><strong>https://gopryce.com/login</strong></td></tr>
+            <tr><td style="padding: 4px 0; color: #64748b;">Work Email:</td><td style="padding: 4px 0;"><strong>${esc(params.to)}</strong></td></tr>
+            <tr><td style="padding: 4px 0; color: #64748b;">Password:</td><td style="padding: 4px 0; font-family: monospace; font-size: 14px;"><strong>${esc(params.password)}</strong></td></tr>
+            <tr><td style="padding: 4px 0; color: #64748b;">Assigned Role:</td><td style="padding: 4px 0;"><strong>${esc(params.portalRole)}</strong></td></tr>
+            <tr><td style="padding: 4px 0; color: #64748b;">Marketer QR ID:</td><td style="padding: 4px 0; font-family: monospace;"><strong>${esc(params.qrId)}</strong></td></tr>
+          </table>
+        </div>
+        <p style="font-size: 13px; color: #475569;">After signing in, open <strong>My KYM &amp; Verification</strong> from the left sidebar to review your details and upload your Passport Photo, Government ID, Proof of Address, and Signed NDA.</p>
+        <div style="margin: 24px 0 8px;">
+          <a href="https://gopryce.com/login" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; font-weight: bold; padding: 12px 26px; border-radius: 999px;">Sign In to Your Portal</a>
+        </div>
+      </div>
+      <div style="padding: 14px 28px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8;">
+        Sent automatically by ${esc(params.companyName)} via Pryce Intercontinental Services Ltd.
+      </div>
+    </div>
+  `;
+  return sendEmail({
+    to: params.to,
+    subject,
+    text,
+    html,
+    template: params.isResend ? 'marketer_credentials_resend' : 'marketer_welcome'
+  });
+}

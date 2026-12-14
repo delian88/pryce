@@ -20,6 +20,7 @@ import {
   loadSmtpFromDb,
   saveSmtpToDb,
   sendContactConfirmationEmail,
+  sendMarketerWelcomeEmail,
   sendEmail,
   sendOtpVerificationEmail,
   sendSubscriptionActivatedEmail,
@@ -1459,29 +1460,15 @@ app.post('/api/tenant/marketers/recruit', requireAuth, requirePermission('Manage
     const cleaned = cleanRecordData({ ...body, password: undefined }, 'marketer_kym') || {};
     const hasDocs = Boolean(cleaned.passportPhoto || cleaned.govIdDoc || cleaned.proofOfAddressDoc || cleaned.signedNdaDoc);
     const kymStatus = hasDocs ? 'Under Review' : 'Pending Submission';
+    const portalRole = String(body.portalRole || 'Field Marketer').trim();
 
-    // 1. Save full recruiter & KYM dossier
-    const kymRecord = await tenantStore.createRecord(req.company!.id, 'marketer_kym', {
-      ...cleaned,
-      fullName,
-      email,
-      qrId,
-      role: String(body.role || 'Field Marketer').trim(),
-      territory: String(body.territory || 'Assigned Territory').trim(),
-      kymStatus,
-      loginEnabled: Boolean(password),
-      recruitedBy: req.employee?.email || req.company!.email
-    });
+    if (password && !(await canAssignRole(req, portalRole))) {
+      denyPermission(res, ['a role within your own permissions']);
+      return;
+    }
 
-    // 2. Sync into core marketers workspace table so Overview KPIs & leaderboards stay live
-    await companyStore.addWorkspaceRecord(req.company!, 'recruitment-kym', {
-      name: fullName,
-      role: String(body.role || 'Field Marketer').trim(),
-      territory: String(body.territory || 'Assigned Territory').trim(),
-      qrId
-    });
-
-    // 3. Provision marketer portal login (Field Marketer role) so they can sign in & complete KYM
+    // 1. Provision marketer portal login (assigned role) so they can sign in & complete KYM
+    let employeeRecordId = '';
     if (password) {
       await tenantStore.ensureDefaultRoles(req.company!.id);
       const empRec = await tenantStore.createRecord(req.company!.id, 'employee', {
@@ -1489,14 +1476,54 @@ app.post('/api/tenant/marketers/recruit', requireAuth, requirePermission('Manage
         email,
         phone: String(body.phone || '').trim(),
         jobTitle: String(body.role || 'Field Marketer').trim(),
-        role: 'Field Marketer',
+        role: portalRole,
         department: String(body.department || 'Marketing').trim(),
         branch: String(body.territory || '').trim(),
         status: 'Active',
         loginEnabled: true,
         isMarketer: true
       });
+      employeeRecordId = empRec.id;
       await tenantStore.setEmployeeLogin(req.company!.id, empRec.id, email, hashPassword(password));
+    }
+
+    // 2. Save full recruiter & KYM dossier (including viewable credentials for company owner/manager)
+    const kymRecord = await tenantStore.createRecord(req.company!.id, 'marketer_kym', {
+      ...cleaned,
+      fullName,
+      email,
+      qrId,
+      role: String(body.role || 'Field Marketer').trim(),
+      portalRole,
+      territory: String(body.territory || 'Assigned Territory').trim(),
+      kymStatus,
+      loginEnabled: Boolean(password),
+      portalPassword: password || '',
+      employeeRecordId,
+      recruitedBy: req.employee?.email || req.company!.email
+    });
+
+    // 3. Sync into core marketers workspace table so Overview KPIs & leaderboards stay live
+    await companyStore.addWorkspaceRecord(req.company!, 'recruitment-kym', {
+      name: fullName,
+      role: String(body.role || 'Field Marketer').trim(),
+      territory: String(body.territory || 'Assigned Territory').trim(),
+      qrId
+    });
+
+    // 4. Automatically send branded HTML Welcome Email with login credentials
+    let welcomeEmailSent = false;
+    if (password) {
+      const mailRes = await sendMarketerWelcomeEmail({
+        to: email,
+        fullName,
+        companyName: req.company!.companyName,
+        portalRole,
+        qrId,
+        password,
+        isResend: false
+      });
+      welcomeEmailSent = mailRes.ok;
     }
 
     await adminStore.logAudit({
@@ -1504,7 +1531,7 @@ app.post('/api/tenant/marketers/recruit', requireAuth, requirePermission('Manage
       actorEmail: req.employee?.email || req.company!.email,
       action: 'MARKETER_RECRUITED',
       target: fullName,
-      details: { email, qrId, loginEnabled: Boolean(password) },
+      details: { email, qrId, portalRole, loginEnabled: Boolean(password), welcomeEmailSent },
       ipAddress: getClientIp(req)
     });
 
@@ -1512,9 +1539,12 @@ app.post('/api/tenant/marketers/recruit', requireAuth, requirePermission('Manage
     res.status(201).json({
       success: true,
       record: kymRecord,
+      welcomeEmailSent,
       company: refreshedCompany ? sanitizeCompany(refreshedCompany) : null,
       message: password
-        ? `${fullName} recruited and portal login created! They can now sign in at /login to submit KYM documents.`
+        ? welcomeEmailSent
+          ? `${fullName} recruited, portal login created, and welcome email sent to ${email}!`
+          : `${fullName} recruited and portal login created! (Email could not be delivered — check SMTP settings.)`
         : `${fullName} recruited and added to your KYM roster.`
     });
   } catch (err) {
@@ -1622,6 +1652,207 @@ app.patch('/api/tenant/marketers/:id/kym-status', requireAuth, requirePermission
   } catch (err) {
     console.error('[ReviewKym] Error:', err);
     res.status(500).json({ success: false, message: 'Unable to update KYM status.' });
+  }
+});
+
+app.put('/api/tenant/marketers/:id', requireAuth, requirePermission('Manage marketers'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const id = String(req.params.id);
+    const body = req.body || {};
+    const list = await tenantStore.listRecords(req.company!.id, 'marketer_kym');
+    const existing = list.find((r) => r.id === id);
+    if (!existing) {
+      res.status(404).json({ success: false, message: 'Marketer record not found.' });
+      return;
+    }
+
+    const fullName = String(body.fullName || existing.data.fullName || '').trim();
+    const email = String(body.email || existing.data.email || '').trim().toLowerCase();
+    const portalRole = String(body.portalRole || existing.data.portalRole || 'Field Marketer').trim();
+    const newPassword = typeof body.password === 'string' && body.password.trim() ? body.password.trim() : '';
+
+    if (!fullName || !email) {
+      res.status(400).json({ success: false, message: 'Full name and work email are required.' });
+      return;
+    }
+    if (newPassword && newPassword.length < 8) {
+      res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
+      return;
+    }
+    if (!(await canAssignRole(req, portalRole))) {
+      denyPermission(res, ['a role within your own permissions']);
+      return;
+    }
+
+    // Locate or create linked employee record so role, email & password stay 100% synced
+    const employees = await tenantStore.listRecords(req.company!.id, 'employee');
+    let empRec =
+      employees.find((e) => e.id === existing.data.employeeRecordId) ||
+      employees.find((e) => String(e.data.email || '').trim().toLowerCase() === String(existing.data.email || '').trim().toLowerCase());
+
+    // Email clash check if email changed or new login being created
+    const loginClash = await tenantStore.findEmployeeLoginByEmail(email);
+    const ownerClash = await companyStore.findByEmail(email);
+    if (ownerClash || (loginClash && (!empRec || loginClash.id !== empRec.id))) {
+      res.status(409).json({ success: false, message: 'That email is already used by another portal account.' });
+      return;
+    }
+
+    let employeeRecordId = empRec?.id || '';
+    let loginEnabled = Boolean(existing.data.loginEnabled);
+    let portalPassword = String(existing.data.portalPassword || '');
+
+    if (empRec) {
+      await tenantStore.updateRecord(req.company!.id, 'employee', empRec.id, {
+        ...empRec.data,
+        name: fullName,
+        email,
+        phone: String(body.phone ?? empRec.data.phone ?? '').trim(),
+        jobTitle: String(body.role ?? empRec.data.jobTitle ?? 'Field Marketer').trim(),
+        role: portalRole,
+        branch: String(body.territory ?? empRec.data.branch ?? '').trim(),
+        status: String(body.accountStatus || empRec.data.status || 'Active'),
+        loginEnabled: loginEnabled || Boolean(newPassword)
+      });
+      if (newPassword) {
+        await tenantStore.setEmployeeLogin(req.company!.id, empRec.id, email, hashPassword(newPassword));
+        loginEnabled = true;
+        portalPassword = newPassword;
+      } else if (loginEnabled) {
+        await tenantStore.setEmployeeLogin(req.company!.id, empRec.id, email);
+      }
+    } else if (newPassword) {
+      await tenantStore.ensureDefaultRoles(req.company!.id);
+      const createdEmp = await tenantStore.createRecord(req.company!.id, 'employee', {
+        name: fullName,
+        email,
+        phone: String(body.phone || '').trim(),
+        jobTitle: String(body.role || 'Field Marketer').trim(),
+        role: portalRole,
+        department: 'Marketing',
+        branch: String(body.territory || '').trim(),
+        status: String(body.accountStatus || 'Active'),
+        loginEnabled: true,
+        isMarketer: true
+      });
+      employeeRecordId = createdEmp.id;
+      await tenantStore.setEmployeeLogin(req.company!.id, createdEmp.id, email, hashPassword(newPassword));
+      loginEnabled = true;
+      portalPassword = newPassword;
+    }
+
+    const cleaned = cleanRecordData({ ...body, password: undefined }, 'marketer_kym') || {};
+    const updated = await tenantStore.updateRecord(req.company!.id, 'marketer_kym', id, {
+      ...existing.data,
+      ...cleaned,
+      fullName,
+      email,
+      portalRole,
+      employeeRecordId,
+      loginEnabled,
+      portalPassword
+    });
+
+    if (isPostgresActive() && existing.data.qrId) {
+      await getPool()!.query(
+        'UPDATE marketers SET name = $1, role = $2, territory = $3 WHERE company_id = $4 AND qr_id = $5',
+        [fullName, String(body.role || existing.data.role || 'Field Marketer'), String(body.territory || existing.data.territory || ''), req.company!.id, existing.data.qrId]
+      );
+    }
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: 'MARKETER_PROFILE_UPDATED',
+      target: fullName,
+      details: { email, portalRole, passwordReset: Boolean(newPassword) },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({ success: true, record: updated, message: `${fullName}'s profile and role updated.` });
+  } catch (err) {
+    console.error('[UpdateMarketer] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to update marketer profile.' });
+  }
+});
+
+app.post('/api/tenant/marketers/:id/resend-credentials', requireAuth, requirePermission('Manage marketers'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const id = String(req.params.id);
+    const list = await tenantStore.listRecords(req.company!.id, 'marketer_kym');
+    const existing = list.find((r) => r.id === id);
+    if (!existing) {
+      res.status(404).json({ success: false, message: 'Marketer record not found.' });
+      return;
+    }
+
+    const d = existing.data;
+    const email = String(d.email || '').trim().toLowerCase();
+    const fullName = String(d.fullName || 'Marketer').trim();
+    const portalRole = String(d.portalRole || 'Field Marketer').trim();
+    const qrId = String(d.qrId || 'PRY-ID');
+    let password = String(d.portalPassword || '').trim();
+
+    // If no saved password yet, generate a clean secure password & provision login automatically
+    if (!password) {
+      password = `Pryce${Math.floor(100000 + Math.random() * 900000)}!`;
+      const employees = await tenantStore.listRecords(req.company!.id, 'employee');
+      let empRec =
+        employees.find((e) => e.id === d.employeeRecordId) ||
+        employees.find((e) => String(e.data.email || '').trim().toLowerCase() === email);
+      if (!empRec) {
+        await tenantStore.ensureDefaultRoles(req.company!.id);
+        empRec = await tenantStore.createRecord(req.company!.id, 'employee', {
+          name: fullName,
+          email,
+          phone: String(d.phone || '').trim(),
+          jobTitle: String(d.role || 'Field Marketer').trim(),
+          role: portalRole,
+          department: 'Marketing',
+          branch: String(d.territory || '').trim(),
+          status: 'Active',
+          loginEnabled: true,
+          isMarketer: true
+        });
+      }
+      await tenantStore.setEmployeeLogin(req.company!.id, empRec.id, email, hashPassword(password));
+      await tenantStore.updateRecord(req.company!.id, 'marketer_kym', id, {
+        ...d,
+        employeeRecordId: empRec.id,
+        loginEnabled: true,
+        portalPassword: password,
+        portalRole
+      });
+    }
+
+    const mailRes = await sendMarketerWelcomeEmail({
+      to: email,
+      fullName,
+      companyName: req.company!.companyName,
+      portalRole,
+      qrId,
+      password,
+      isResend: true
+    });
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: mailRes.ok ? 'MARKETER_CREDENTIALS_RESENT' : 'MARKETER_CREDENTIALS_RESEND_FAILED',
+      target: email,
+      details: { fullName, portalRole, error: mailRes.error },
+      ipAddress: getClientIp(req)
+    });
+
+    if (!mailRes.ok) {
+      res.status(502).json({ success: false, message: mailRes.error || 'Could not send credentials email via SMTP.' });
+      return;
+    }
+
+    res.json({ success: true, message: `Login credentials resent to ${email} via Postmark SMTP!` });
+  } catch (err) {
+    console.error('[ResendMarketerCreds] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to resend login credentials.' });
   }
 });
 

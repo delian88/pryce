@@ -16,7 +16,10 @@ import {
   Phone,
   MapPin,
   CreditCard,
-  AlertTriangle
+  AlertTriangle,
+  Pencil,
+  Mail,
+  Copy
 } from 'lucide-react';
 import { tenantFetch, useTenantRecords, TenantRecordRow } from '../../lib/tenantApi';
 import { useAuth } from '../../context/AuthContext';
@@ -80,6 +83,7 @@ const emptyRecruitForm = () => ({
   address: '',
   cityState: '',
   role: 'Field Marketer',
+  portalRole: 'Field Marketer',
   employmentType: 'Full-Time',
   territory: '',
   commissionRate: '5',
@@ -136,10 +140,14 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrig
   const { refreshProfile } = useAuth();
   const toast = useToast();
   const { records, loading, reload } = useTenantRecords('marketer_kym');
+  const rolesData = useTenantRecords('role');
 
   const [statusFilter, setStatusFilter] = useState<'All' | KymStatus>('All');
   const [showRecruitModal, setShowRecruitModal] = useState(false);
+  const [editingMarketerId, setEditingMarketerId] = useState<string | null>(null);
   const [showPass, setShowPass] = useState(false);
+  const [showDossierPass, setShowDossierPass] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyRecruitForm);
   const [saving, setSaving] = useState(false);
 
@@ -149,11 +157,37 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrig
 
   useEffect(() => {
     if (openRecruitTrigger > 0) {
+      setEditingMarketerId(null);
       setForm(emptyRecruitForm());
       setShowPass(false);
       setShowRecruitModal(true);
     }
   }, [openRecruitTrigger]);
+
+  const openEditMarketer = (row: TenantRecordRow) => {
+    const d = row.data || {};
+    setEditingMarketerId(row.id);
+    setShowPass(false);
+    setForm({
+      ...emptyRecruitForm(),
+      ...d,
+      portalRole: String(d.portalRole || 'Field Marketer'),
+      password: ''
+    });
+    setShowRecruitModal(true);
+  };
+
+  const handleResendCredentials = async (row: TenantRecordRow) => {
+    setResendingId(row.id);
+    const r = await tenantFetch(`/marketers/${row.id}/resend-credentials`, { method: 'POST' });
+    setResendingId(null);
+    if (r.ok) {
+      toast.success(r.data.message || 'Login credentials sent!');
+      await reload();
+    } else {
+      toast.error(r.data.message || 'Could not resend credentials.');
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -198,16 +232,19 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrig
   const handleRecruitSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const r = await tenantFetch('/marketers/recruit', { method: 'POST', body: form });
+    const r = editingMarketerId
+      ? await tenantFetch(`/marketers/${editingMarketerId}`, { method: 'PUT', body: form })
+      : await tenantFetch('/marketers/recruit', { method: 'POST', body: form });
     setSaving(false);
     if (r.ok) {
-      toast.success(r.data.message || 'Marketer recruited!');
+      toast.success(r.data.message || (editingMarketerId ? 'Marketer profile updated!' : 'Marketer recruited!'));
       setShowRecruitModal(false);
+      setEditingMarketerId(null);
       setForm(emptyRecruitForm());
       await reload();
       await refreshProfile();
     } else {
-      toast.error(r.data.message || 'Unable to recruit marketer.');
+      toast.error(r.data.message || 'Unable to save marketer.');
     }
   };
 
@@ -273,6 +310,7 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrig
           <button
             type="button"
             onClick={() => {
+              setEditingMarketerId(null);
               setForm(emptyRecruitForm());
               setShowPass(false);
               setShowRecruitModal(true);
@@ -344,25 +382,45 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrig
                       <td className="py-3 px-3">
                         <span className={`inline-flex items-center space-x-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${d.loginEnabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                           <KeyRound className="w-3 h-3" />
-                          <span>{d.loginEnabled ? 'Active' : 'Not Set'}</span>
+                          <span>{d.loginEnabled ? (d.portalRole || 'Field Marketer') : 'Not Set'}</span>
                         </span>
                       </td>
                       <td className="py-3 px-3">
                         <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${STATUS_BADGE[st]}`}>{st}</span>
                         <div className="text-[10px] text-slate-400 mt-0.5">{docCount}/4 docs uploaded</div>
                       </td>
-                      <td className="py-3 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setInspectRow(row);
-                            setReviewNote(String(d.reviewNote || ''));
-                          }}
-                          className="inline-flex items-center space-x-1 bg-blue-50 hover:bg-blue-100 text-[#1d4ed8] font-bold text-xs px-3 py-1.5 rounded-full"
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Inspect &amp; Verify</span>
-                        </button>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditMarketer(row)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-[#2563eb] hover:bg-blue-50"
+                            title="Edit profile, role & password"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={resendingId === row.id}
+                            onClick={() => handleResendCredentials(row)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-40"
+                            title="Resend login credentials to marketer's email"
+                          >
+                            <Mail className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInspectRow(row);
+                              setShowDossierPass(false);
+                              setReviewNote(String(d.reviewNote || ''));
+                            }}
+                            className="inline-flex items-center space-x-1 bg-blue-50 hover:bg-blue-100 text-[#1d4ed8] font-bold text-xs px-3 py-1.5 rounded-full"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            <span>Credentials &amp; KYM</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -379,8 +437,14 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrig
           <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
             <div className="bg-gradient-to-r from-[#2563eb] to-pryce-navy px-6 py-4 text-white flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-base">Recruit Marketer &amp; Provision KYM Portal</h3>
-                <p className="text-xs text-blue-100">Collect full marketer profile, guarantor, bank details, and create their login.</p>
+                <h3 className="font-bold text-base text-white">
+                  {editingMarketerId ? `Edit Marketer Profile & Role — ${form.fullName}` : 'Recruit Marketer & Provision KYM Portal'}
+                </h3>
+                <p className="text-xs text-blue-100">
+                  {editingMarketerId
+                    ? 'Update marketer details, assign a portal role, or reset their password.'
+                    : 'Collect full marketer profile, assign role, provision login, and automatically send welcome email.'}
+                </p>
               </div>
               <button type="button" onClick={() => setShowRecruitModal(false)}>
                 <X className="w-5 h-5" />
@@ -481,32 +545,63 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrig
                 </div>
               </div>
 
-              {/* 4. Portal Login Provisioning */}
-              <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-2.5">
+              {/* 4. Portal Login Provisioning & Role Assignment */}
+              <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-3">
                 <div className="flex items-center space-x-2 text-xs font-black uppercase tracking-wider text-[#1d4ed8]">
                   <KeyRound className="w-4 h-4" />
-                  <span>4. Marketer Portal Login (So Marketer Can Sign In &amp; Complete KYM)</span>
+                  <span>4. Portal Login &amp; Role Assignment</span>
                 </div>
                 <p className="text-xs text-slate-600">
-                  Set an initial password (min 8 chars) so this marketer can sign in at <strong>/login</strong> with their work email to record details and upload their KYM documents.
+                  {editingMarketerId
+                    ? 'Change the marketer’s assigned portal role or enter a new password to reset their login.'
+                    : 'A branded HTML Welcome Email with these login credentials will be sent automatically to the marketer’s email upon onboarding.'}
                 </p>
-                <div className="relative">
-                  <input
-                    required
-                    minLength={8}
-                    type={showPass ? 'text' : 'password'}
-                    placeholder="Set marketer portal password (min 8 characters)"
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    className={`${inputCls} pr-10`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((p) => !p)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  >
-                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Assigned Portal Role (Permissions)</label>
+                    <select
+                      value={form.portalRole}
+                      onChange={(e) => setForm({ ...form, portalRole: e.target.value })}
+                      className={inputCls}
+                    >
+                      {rolesData.records.length > 0 ? (
+                        rolesData.records.map((r) => (
+                          <option key={r.id} value={r.data.name}>
+                            {r.data.name}
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="Field Marketer">Field Marketer</option>
+                          <option value="Sales Representative">Sales Representative</option>
+                          <option value="Marketing Manager">Marketing Manager</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Portal Password (min 8 chars) {!editingMarketerId && <span className="text-rose-500">*</span>}
+                    </label>
+                    <div className="relative">
+                      <input
+                        required={!editingMarketerId}
+                        minLength={form.password ? 8 : undefined}
+                        type={showPass ? 'text' : 'password'}
+                        placeholder={editingMarketerId ? 'Leave blank to keep current password' : 'Set initial login password'}
+                        value={form.password}
+                        onChange={(e) => setForm({ ...form, password: e.target.value })}
+                        className={`${inputCls} pr-10`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPass((p) => !p)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -541,7 +636,7 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrig
                   disabled={saving}
                   className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs sm:text-sm px-6 py-2.5 rounded-full shadow-sm disabled:opacity-50"
                 >
-                  {saving ? 'Recruiting...' : 'Recruit Marketer & Create Login'}
+                  {saving ? 'Saving...' : editingMarketerId ? 'Save Profile & Role' : 'Recruit Marketer & Send Welcome Email'}
                 </button>
               </div>
             </form>
@@ -575,9 +670,99 @@ export const RecruitmentKymHub: React.FC<{ searchQuery?: string; openRecruitTrig
                       <div className="text-[11px] text-slate-400 font-bold uppercase">Current KYM Status</div>
                       <span className={`inline-block text-xs font-bold px-3 py-1 rounded-full ${STATUS_BADGE[st]}`}>{st}</span>
                     </div>
-                    <div className="text-right text-xs text-slate-500">
-                      <div>Role: <strong className="text-pryce-navy">{d.role}</strong></div>
-                      <div>Territory: <strong className="text-pryce-navy">{d.territory || d.cityState || '—'}</strong></div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = inspectRow;
+                          setInspectRow(null);
+                          openEditMarketer(target);
+                        }}
+                        className="inline-flex items-center space-x-1 bg-white border border-slate-200 hover:border-[#2563eb] text-xs font-bold text-pryce-navy px-3 py-1.5 rounded-full"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-[#2563eb]" />
+                        <span>Edit Profile / Role</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={resendingId === inspectRow.id}
+                        onClick={() => handleResendCredentials(inspectRow)}
+                        className="inline-flex items-center space-x-1 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold px-3.5 py-1.5 rounded-full disabled:opacity-50"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>{resendingId === inspectRow.id ? 'Sending...' : 'Resend Login Email'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Viewable Login Credentials Box */}
+                  <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200/80 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-black text-[#1d4ed8] uppercase tracking-wider flex items-center space-x-1.5">
+                        <KeyRound className="w-4 h-4" />
+                        <span>Marketer Portal Login Credentials</span>
+                      </span>
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white text-[#1d4ed8] border border-blue-200">
+                        Role: {d.portalRole || 'Field Marketer'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="bg-white rounded-xl p-2.5 border border-blue-100">
+                        <div className="text-[10px] font-bold uppercase text-slate-400">Portal URL</div>
+                        <div className="font-bold text-pryce-navy truncate">https://gopryce.com/login</div>
+                      </div>
+                      <div className="bg-white rounded-xl p-2.5 border border-blue-100 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">Login Email</div>
+                          <div className="font-bold text-pryce-navy truncate">{d.email}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(String(d.email || ''));
+                            toast.success('Email copied!');
+                          }}
+                          className="p-1 text-slate-400 hover:text-[#2563eb]"
+                          title="Copy email"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="bg-white rounded-xl p-2.5 border border-blue-100 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">Portal Password</div>
+                          <div className="font-mono font-bold text-pryce-navy truncate">
+                            {d.portalPassword
+                              ? showDossierPass
+                                ? d.portalPassword
+                                : '••••••••••••'
+                              : 'Click Resend Email to generate'}
+                          </div>
+                        </div>
+                        {d.portalPassword && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setShowDossierPass((v) => !v)}
+                              className="p-1 text-slate-400 hover:text-[#2563eb]"
+                              title={showDossierPass ? 'Hide password' : 'Show password'}
+                            >
+                              {showDossierPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(String(d.portalPassword));
+                                toast.success('Password copied!');
+                              }}
+                              className="p-1 text-slate-400 hover:text-[#2563eb]"
+                              title="Copy password"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 
