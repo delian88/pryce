@@ -1856,6 +1856,138 @@ app.post('/api/tenant/marketers/:id/resend-credentials', requireAuth, requirePer
   }
 });
 
+// ---------------------------------------------------------------------------
+// Production CRM & Marketer Commission Management APIs
+// ---------------------------------------------------------------------------
+app.post('/api/tenant/crm/deals/:id/close-won', requireAuth, requirePermission('Manage CRM & leads', 'Manage sales'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const id = String(req.params.id);
+    const deals = await tenantStore.listRecords(req.company!.id, 'crm_deal');
+    const deal = deals.find((d) => d.id === id);
+    if (!deal) {
+      res.status(404).json({ success: false, message: 'CRM deal not found.' });
+      return;
+    }
+
+    const d = deal.data;
+    const dealValue = Number(d.value) || 0;
+    const marketerName = String(d.assignedTo || '').trim();
+    const closedAt = new Date().toISOString();
+
+    const updatedDeal = await tenantStore.updateRecord(req.company!.id, 'crm_deal', id, {
+      ...d,
+      stage: 'Closed Won',
+      closedAt
+    });
+
+    // Calculate marketer commission automatically if a marketer is assigned & not already generated
+    let commissionRecord = null;
+    if (marketerName && !d.commissionGenerated) {
+      const kymList = await tenantStore.listRecords(req.company!.id, 'marketer_kym');
+      const matchedMarketer = kymList.find(
+        (m) => String(m.data.fullName || '').trim().toLowerCase() === marketerName.toLowerCase()
+      );
+      const commType = String(matchedMarketer?.data.commissionType || 'percentage');
+      const commRate = Number(matchedMarketer?.data.commissionRate ?? 5);
+      const amount =
+        commType === 'flat' ? commRate : Math.round(((dealValue * commRate) / 100) * 100) / 100;
+
+      commissionRecord = await tenantStore.createRecord(req.company!.id, 'commission', {
+        dealId: id,
+        clientName: String(d.clientName || ''),
+        marketerName,
+        marketerEmail: String(matchedMarketer?.data.email || ''),
+        dealValue,
+        commissionType: commType,
+        commissionRate: commRate,
+        amount,
+        bankName: String(matchedMarketer?.data.bankName || ''),
+        accountNumber: String(matchedMarketer?.data.accountNumber || ''),
+        accountName: String(matchedMarketer?.data.accountName || ''),
+        status: 'Pending Approval',
+        reference: `COM-${Date.now().toString().slice(-6)}`,
+        earnedAt: closedAt
+      });
+
+      await tenantStore.updateRecord(req.company!.id, 'crm_deal', id, {
+        ...d,
+        stage: 'Closed Won',
+        closedAt,
+        commissionGenerated: true,
+        commissionId: commissionRecord.id
+      });
+    }
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: 'CRM_DEAL_CLOSED_WON',
+      target: String(d.clientName || id),
+      details: { dealValue, marketerName, commissionAmount: commissionRecord?.data?.amount || 0 },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({
+      success: true,
+      deal: updatedDeal,
+      commission: commissionRecord,
+      message: commissionRecord
+        ? `Deal closed! Commission of ${commissionRecord.data.amount.toLocaleString()} accrued for ${marketerName}.`
+        : 'Deal marked as Closed Won!'
+    });
+  } catch (err) {
+    console.error('[CloseWonDeal] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to close deal.' });
+  }
+});
+
+app.patch('/api/tenant/commissions/:id/status', requireAuth, requirePermission('Manage CRM & leads', 'Manage billing'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const id = String(req.params.id);
+    const { status, paymentReference, note } = req.body || {};
+    if (!['Pending Approval', 'Approved', 'Paid', 'On Hold'].includes(status)) {
+      res.status(400).json({ success: false, message: 'Invalid commission status.' });
+      return;
+    }
+    const list = await tenantStore.listRecords(req.company!.id, 'commission');
+    const existing = list.find((c) => c.id === id);
+    if (!existing) {
+      res.status(404).json({ success: false, message: 'Commission record not found.' });
+      return;
+    }
+
+    const patch: Record<string, any> = {
+      ...existing.data,
+      status,
+      note: note !== undefined ? String(note).trim() : existing.data.note || ''
+    };
+    if (status === 'Approved') {
+      patch.approvedBy = req.employee?.email || req.company!.email;
+      patch.approvedAt = new Date().toISOString();
+    }
+    if (status === 'Paid') {
+      patch.paidBy = req.employee?.email || req.company!.email;
+      patch.paidAt = new Date().toISOString();
+      if (paymentReference) patch.reference = String(paymentReference).trim();
+    }
+
+    const updated = await tenantStore.updateRecord(req.company!.id, 'commission', id, patch);
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: `COMMISSION_${String(status).toUpperCase().replace(/\s+/g, '_')}`,
+      target: `${existing.data.marketerName} — ${existing.data.clientName}`,
+      details: { amount: existing.data.amount, reference: patch.reference },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({ success: true, record: updated, message: `Commission marked as ${status}.` });
+  } catch (err) {
+    console.error('[CommissionStatus] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to update commission status.' });
+  }
+});
+
 // Public Site Config (live logo, site contents & active packages)
 app.get('/api/public/site-config', async (_req: Request, res: Response) => {
   try {

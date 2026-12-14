@@ -20,7 +20,9 @@ export const RECORD_KINDS = [
   'social_post',
   'social_inbox',
   'ai_content',
-  'marketer_kym'
+  'marketer_kym',
+  'crm_deal',
+  'commission'
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -41,7 +43,9 @@ export const REQUIRED_FIELDS: Record<RecordKind, string[]> = {
   social_post: ['platform', 'caption'],
   social_inbox: ['platform', 'author', 'message'],
   ai_content: ['tool', 'output'],
-  marketer_kym: ['fullName', 'email']
+  marketer_kym: ['fullName', 'email'],
+  crm_deal: ['clientName'],
+  commission: ['marketerName', 'amount']
 };
 
 export const PERMISSIONS = [
@@ -134,7 +138,9 @@ export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: strin
   social_post: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
   social_inbox: { read: ['Manage campaigns', 'Handle enquiries', 'View dashboard'], write: ['Manage campaigns', 'Handle enquiries'] },
   ai_content: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
-  marketer_kym: { read: ['Manage marketers', 'View dashboard'], write: ['Manage marketers'] }
+  marketer_kym: { read: ['Manage marketers', 'View dashboard'], write: ['Manage marketers'] },
+  crm_deal: { read: ['Manage CRM & leads', 'Manage sales', 'View dashboard', 'View reports'], write: ['Manage CRM & leads', 'Manage sales'] },
+  commission: { read: ['Manage CRM & leads', 'Manage sales', 'Manage billing', 'View reports'], write: ['Manage CRM & leads', 'Manage billing'] }
 };
 
 export interface EmployeeContext {
@@ -531,6 +537,7 @@ export class TenantStore {
     const hubCampaigns = by('campaign');
     const socialPosts = by('social_post');
     const socialInbox = by('social_inbox');
+    const crmDeals = by('crm_deal');
     const ws = company.workspace;
 
     const dateOf = (r: TenantRecord) => {
@@ -538,12 +545,15 @@ export class TenantStore {
       return Number.isNaN(d.getTime()) ? new Date(r.createdAt) : d;
     };
 
-    // Revenue = recorded sales + fulfilled orders
+    // Revenue = recorded sales + fulfilled orders + closed-won CRM deals
     const revenueItems = [
       ...sales.map((r) => ({ amount: num(r.data.amount), date: dateOf(r), customer: str(r.data.customer), marketer: str(r.data.marketer) })),
       ...orders
         .filter((r) => r.data.status === 'Fulfilled')
-        .map((r) => ({ amount: num(r.data.amount), date: dateOf(r), customer: str(r.data.customer), marketer: str(r.data.marketer) }))
+        .map((r) => ({ amount: num(r.data.amount), date: dateOf(r), customer: str(r.data.customer), marketer: str(r.data.marketer) })),
+      ...crmDeals
+        .filter((r) => str(r.data.stage) === 'Closed Won')
+        .map((r) => ({ amount: num(r.data.value), date: dateOf(r), customer: str(r.data.clientName), marketer: str(r.data.assignedTo) }))
     ];
     const totalRevenue = revenueItems.reduce((s, i) => s + i.amount, 0);
 

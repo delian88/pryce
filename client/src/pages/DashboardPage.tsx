@@ -43,6 +43,7 @@ import { SalesOrdersSection, EnquiriesSection, TasksSection, SettingsSection, SE
 import { MarketingHubTabs } from '../components/tenant/MarketingHubTabs';
 import { RolesUsersHub } from '../components/tenant/RolesUsersHub';
 import { RecruitmentKymHub, MyKymPortal } from '../components/tenant/RecruitmentKymHub';
+import { CrmCommissionHub } from '../components/tenant/CrmCommissionHub';
 
 type NavView = 'overview' | ModuleId;
 
@@ -1311,45 +1312,40 @@ export const DashboardPage: React.FC = () => {
 
                   {/* VIEW 2: CRM & COMMISSIONS */}
                   {activeView === 'crm-erp' && (
-                    <div className="overflow-x-auto">
-                      {filteredLeads.length === 0 ? (
-                        <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3 bg-slate-50/50">
-                          <p className="text-sm font-semibold text-slate-700">No CRM leads recorded yet.</p>
-                          <button
-                            onClick={openCreateForCurrentView}
-                            className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-sm"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add First CRM Lead</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <table className="w-full text-left border-collapse min-w-[580px]">
-                          <thead>
-                            <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                              <th className="py-3 px-4">Client / Prospect</th>
-                              <th className="py-3 px-4">Channel</th>
-                              <th className="py-3 px-4">Assigned Marketer</th>
-                              <th className="py-3 px-4">Deal Value</th>
-                              <th className="py-3 px-4 text-right">Stage</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                            {filteredLeads.map((l) => (
-                              <tr key={l.id} className="hover:bg-[#eef4ff] transition-colors">
-                                <td className="py-3.5 px-4 font-bold text-slate-800">{l.clientName}</td>
-                                <td className="py-3.5 px-4 text-slate-600">{l.channel}</td>
-                                <td className="py-3.5 px-4 text-slate-500">{l.assignedTo}</td>
-                                <td className="py-3.5 px-4 font-bold text-slate-800">{formatCurrency(l.value)}</td>
-                                <td className="py-3.5 px-4 text-right">
-                                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1d4ed8]">
-                                    {l.stage}
-                                  </span>
-                                </td>
+                    <div className="space-y-6">
+                      <CrmCommissionHub legacyMarketers={marketerNames} searchQuery={searchQuery} />
+                      {filteredLeads.length > 0 && (
+                        <div className="overflow-x-auto pt-4 border-t border-slate-100">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
+                            Quick CRM Leads
+                          </div>
+                          <table className="w-full text-left border-collapse min-w-[580px]">
+                            <thead>
+                              <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                <th className="py-3 px-4">Client / Prospect</th>
+                                <th className="py-3 px-4">Channel</th>
+                                <th className="py-3 px-4">Assigned Marketer</th>
+                                <th className="py-3 px-4">Deal Value</th>
+                                <th className="py-3 px-4 text-right">Stage</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                              {filteredLeads.map((l) => (
+                                <tr key={l.id} className="hover:bg-[#eef4ff] transition-colors">
+                                  <td className="py-3.5 px-4 font-bold text-slate-800">{l.clientName}</td>
+                                  <td className="py-3.5 px-4 text-slate-600">{l.channel}</td>
+                                  <td className="py-3.5 px-4 text-slate-500">{l.assignedTo}</td>
+                                  <td className="py-3.5 px-4 font-bold text-slate-800">{formatCurrency(l.value)}</td>
+                                  <td className="py-3.5 px-4 text-right">
+                                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1d4ed8]">
+                                      {l.stage}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       )}
                     </div>
                   )}
