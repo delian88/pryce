@@ -279,8 +279,11 @@ CREATE TABLE IF NOT EXISTS kyb_verifications (
   document_url TEXT DEFAULT '',
   notes TEXT DEFAULT '',
   verified_by TEXT DEFAULT '',
+  documents JSONB NOT NULL DEFAULT '[]'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE kyb_verifications ADD COLUMN IF NOT EXISTS documents JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- NDPA Consent, DPA & Global Opt-Out Records
 CREATE TABLE IF NOT EXISTS consent_records (

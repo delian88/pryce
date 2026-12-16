@@ -94,7 +94,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(express.json({
-  limit: '5mb',
+  limit: '15mb',
   verify: (req: Request & { rawBody?: string }, _res, buf) => {
     req.rawBody = buf.toString('utf8');
   }
@@ -3505,16 +3505,31 @@ app.get('/api/tenant/kyb', requireAuth, async (req: AuthenticatedRequest, res: R
 });
 
 app.put('/api/tenant/kyb', requireAuth, requirePermission('Manage settings'), async (req: AuthenticatedRequest, res: Response) => {
-  const { rcNumber, businessType, tin, registeredName, documentUrl } = req.body || {};
+  const { rcNumber, businessType, tin, registeredName, documentUrl, documents } = req.body || {};
+  const cleanDocs = Array.isArray(documents)
+    ? documents
+        .slice(0, 6)
+        .filter((d: any) => d && typeof d.dataUrl === 'string' && /^data:(image\/(png|jpeg|jpg|webp)|application\/pdf);base64,/i.test(d.dataUrl))
+        .map((d: any) => ({
+          id: String(d.id || `doc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+          label: String(d.label || 'CAC / KYB Document').slice(0, 80),
+          fileName: String(d.fileName || 'document').slice(0, 120),
+          mimeType: String(d.mimeType || 'image/jpeg').slice(0, 60),
+          dataUrl: String(d.dataUrl),
+          uploadedAt: String(d.uploadedAt || new Date().toISOString())
+        }))
+    : undefined;
+  const primaryDocUrl = String(documentUrl || cleanDocs?.[0]?.dataUrl || '').trim();
   const kyb = await prdStore.upsertKyb(req.company!.id, {
     rcNumber: String(rcNumber || '').trim(),
     businessType: String(businessType || 'Limited Liability (RC)').trim(),
     tin: String(tin || '').trim(),
     registeredName: String(registeredName || req.company!.companyName).trim(),
-    documentUrl: String(documentUrl || '').trim(),
+    documentUrl: primaryDocUrl,
+    documents: cleanDocs,
     status: 'pending'
   });
-  res.json({ success: true, kyb, message: 'KYB / CAC details submitted for Dojah/Prembly verification.' });
+  res.json({ success: true, kyb, message: 'KYB / CAC details and uploaded documents submitted for verification.' });
 });
 
 app.post('/api/tenant/consents', requireAuth, async (req: AuthenticatedRequest, res: Response) => {

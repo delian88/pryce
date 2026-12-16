@@ -15,7 +15,10 @@ import {
   Radio,
   Send,
   ShieldCheck,
-  Wallet
+  Trash2,
+  Upload,
+  Wallet,
+  X
 } from 'lucide-react';
 import { tenantFetch } from '../../lib/tenantApi';
 import { useToast } from '../../context/ToastContext';
@@ -648,7 +651,18 @@ export const ReachLoyaltyHub: React.FC = () => {
 // ============================================================================
 export const KybComplianceHub: React.FC = () => {
   const toast = useToast();
-  const [kyb, setKyb] = useState<any>({ rcNumber: '', businessType: 'Limited Liability (RC)', tin: '', registeredName: '', status: 'unverified' });
+  const [kyb, setKyb] = useState<any>({
+    rcNumber: '',
+    businessType: 'Limited Liability (RC)',
+    tin: '',
+    registeredName: '',
+    status: 'unverified',
+    documents: []
+  });
+  const [docLabel, setDocLabel] = useState('CAC Certificate');
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [savingKyb, setSavingKyb] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<{ label: string; dataUrl: string; mimeType: string } | null>(null);
   const [consents, setConsents] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [optOutPhone, setOptOutPhone] = useState('');
@@ -660,7 +674,8 @@ export const KybComplianceHub: React.FC = () => {
       tenantFetch<any>('/restricted-reviews')
     ]);
     if (kRes.ok) {
-      setKyb(kRes.data.kyb || {});
+      const k = kRes.data.kyb || {};
+      setKyb({ ...k, documents: Array.isArray(k.documents) ? k.documents : [] });
       setConsents(kRes.data.consents || []);
     }
     if (rRes.ok) setReviews(rRes.data.reviews || []);
@@ -670,12 +685,76 @@ export const KybComplianceHub: React.FC = () => {
     loadAll();
   }, [loadAll]);
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const currentDocs = Array.isArray(kyb.documents) ? kyb.documents : [];
+    if (currentDocs.length + files.length > 6) {
+      toast.error('You can upload up to 6 KYB / CAC document images.');
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingImg(true);
+    try {
+      const added: any[] = [];
+      for (const file of files) {
+        if (!/^(image\/(png|jpeg|jpg|webp)|application\/pdf)$/i.test(file.type)) {
+          toast.error(`${file.name}: Only PNG, JPG, WEBP, or PDF files are allowed.`);
+          continue;
+        }
+        if (file.size > 4 * 1024 * 1024) {
+          toast.error(`${file.name}: File must be under 4 MB.`);
+          continue;
+        }
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Failed to read file'));
+          reader.readAsDataURL(file);
+        });
+        added.push({
+          id: `kybdoc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          label: docLabel,
+          fileName: file.name,
+          mimeType: file.type,
+          dataUrl,
+          uploadedAt: new Date().toISOString()
+        });
+      }
+      if (added.length > 0) {
+        setKyb((prev: any) => ({
+          ...prev,
+          documents: [...(Array.isArray(prev.documents) ? prev.documents : []), ...added]
+        }));
+        toast.success(`${added.length} document(s) attached. Click Submit to save.`);
+      }
+    } catch {
+      toast.error('Unable to read selected image.');
+    } finally {
+      setUploadingImg(false);
+      e.target.value = '';
+    }
+  };
+
+  const removeDocument = (id: string) => {
+    setKyb((prev: any) => ({
+      ...prev,
+      documents: (Array.isArray(prev.documents) ? prev.documents : []).filter((d: any) => d.id !== id)
+    }));
+  };
+
   const submitKyb = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await tenantFetch<any>('/kyb', { method: 'PUT', body: kyb });
-    if (!res.ok) return toast.error(res.data?.message || 'KYB submission failed.');
-    toast.success(res.data.message);
-    loadAll();
+    setSavingKyb(true);
+    try {
+      const res = await tenantFetch<any>('/kyb', { method: 'PUT', body: kyb });
+      if (!res.ok) return toast.error(res.data?.message || 'KYB submission failed.');
+      toast.success(res.data.message);
+      loadAll();
+    } finally {
+      setSavingKyb(false);
+    }
   };
 
   const logConsent = async (recordType: 'dpa' | 'opt_out', contactIdentifier = '') => {
@@ -712,14 +791,118 @@ export const KybComplianceHub: React.FC = () => {
         </div>
         <p className="text-xs text-slate-500">Required via CAC / Dojah / Prembly before paid media campaigns go live.</p>
         <input required placeholder="Registered Business Name" value={kyb.registeredName || ''} onChange={(e) => setKyb({ ...kyb, registeredName: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <select
+            value={kyb.businessType || 'Limited Liability (RC)'}
+            onChange={(e) => setKyb({ ...kyb, businessType: e.target.value })}
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold"
+          >
+            <option>Limited Liability (RC)</option>
+            <option>Business Name (BN)</option>
+            <option>Incorporated Trustee (IT)</option>
+          </select>
           <input required placeholder="CAC RC / BN Number" value={kyb.rcNumber || ''} onChange={(e) => setKyb({ ...kyb, rcNumber: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
           <input placeholder="FIRS TIN (optional)" value={kyb.tin || ''} onChange={(e) => setKyb({ ...kyb, tin: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
         </div>
-        <button type="submit" className="w-full py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5">
-          <ShieldCheck className="w-4 h-4" /> Submit CAC / KYB for Verification
+
+        {/* KYB / CAC Image & Document Upload */}
+        <div className="p-3.5 rounded-2xl bg-slate-50 border border-dashed border-slate-300 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-slate-800">Upload CAC &amp; KYB Document Images</div>
+              <div className="text-[11px] text-slate-500">PNG, JPG, WEBP or PDF (max 4 MB each, up to 6 files)</div>
+            </div>
+            <select
+              value={docLabel}
+              onChange={(e) => setDocLabel(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700"
+            >
+              <option>CAC Certificate</option>
+              <option>CAC Status Report (CO7)</option>
+              <option>Director Government ID</option>
+              <option>FIRS TIN Certificate</option>
+              <option>Utility Bill / Proof of Address</option>
+            </select>
+          </div>
+
+          <label className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white border border-slate-200 hover:border-[#2563eb] hover:bg-blue-50/40 text-xs font-bold text-[#2563eb] cursor-pointer transition-all">
+            {uploadingImg ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+            <span>{uploadingImg ? 'Reading image...' : `Upload ${docLabel} Image`}</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              multiple
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+          </label>
+
+          {Array.isArray(kyb.documents) && kyb.documents.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+              {kyb.documents.map((doc: any) => {
+                const isImg = /^image\//i.test(doc.mimeType || '') || /^data:image\//i.test(doc.dataUrl || '');
+                return (
+                  <div key={doc.id} className="relative group rounded-xl border border-slate-200 bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDoc({ label: doc.label, dataUrl: doc.dataUrl, mimeType: doc.mimeType })}
+                      className="block w-full text-left"
+                    >
+                      {isImg ? (
+                        <img src={doc.dataUrl} alt={doc.label} className="w-full h-20 object-cover" />
+                      ) : (
+                        <div className="w-full h-20 bg-blue-50 flex flex-col items-center justify-center text-[10px] font-bold text-[#2563eb] px-2 text-center">
+                          <FileCheck2 className="w-5 h-5 mb-1" />
+                          PDF Document
+                        </div>
+                      )}
+                      <div className="p-1.5">
+                        <div className="text-[10px] font-bold text-slate-800 truncate">{doc.label}</div>
+                        <div className="text-[9px] text-slate-400 truncate">{doc.fileName}</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeDocument(doc.id)}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-rose-600 text-white opacity-90 hover:opacity-100 shadow-sm"
+                      title="Remove document"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <button type="submit" disabled={savingKyb} className="w-full py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60">
+          {savingKyb ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+          {savingKyb ? 'Submitting KYB & Images...' : 'Submit CAC / KYB for Verification'}
         </button>
       </form>
+
+      {previewDoc && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setPreviewDoc(null)}>
+          <div className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-gradient-to-r from-[#1e2756] to-[#2563eb] px-5 py-3.5 text-white flex items-center justify-between">
+              <h4 className="font-bold text-sm text-white">{previewDoc.label}</h4>
+              <button type="button" onClick={() => setPreviewDoc(null)} className="p-1 rounded-lg bg-white/15 hover:bg-white/25 text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-50 flex items-center justify-center max-h-[75vh] overflow-auto">
+              {/^data:image\//i.test(previewDoc.dataUrl) ? (
+                <img src={previewDoc.dataUrl} alt={previewDoc.label} className="max-w-full max-h-[68vh] rounded-xl shadow-sm" />
+              ) : (
+                <a href={previewDoc.dataUrl} download={`${previewDoc.label}.pdf`} className="px-5 py-2.5 rounded-full bg-[#2563eb] text-white text-xs font-bold">
+                  Download PDF Document
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* NDPA Consent & Global Opt-Out (ACC-5, INT-10) */}
       <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">

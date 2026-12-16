@@ -810,7 +810,7 @@ export class PrdStore {
   async getKyb(companyId: string) {
     if (isPostgresActive()) {
       const res = await getPool()!.query('SELECT * FROM kyb_verifications WHERE company_id = $1', [companyId]);
-      if (res.rows.length === 0) return { companyId, rcNumber: '', businessType: 'Limited Liability (RC)', tin: '', registeredName: '', status: 'unverified', notes: '' };
+      if (res.rows.length === 0) return { companyId, rcNumber: '', businessType: 'Limited Liability (RC)', tin: '', registeredName: '', status: 'unverified', notes: '', documentUrl: '', documents: [] };
       const r = res.rows[0];
       return {
         companyId: r.company_id,
@@ -821,20 +821,22 @@ export class PrdStore {
         provider: r.provider,
         status: r.status,
         documentUrl: r.document_url,
+        documents: Array.isArray(r.documents) ? r.documents : [],
         notes: r.notes,
         verifiedBy: r.verified_by,
         updatedAt: new Date(r.updated_at).toISOString()
       };
     }
     const db = this.readJson();
-    return db.kyb[companyId] || { companyId, rcNumber: '', businessType: 'Limited Liability (RC)', tin: '', registeredName: '', status: 'unverified', notes: '' };
+    return db.kyb[companyId] || { companyId, rcNumber: '', businessType: 'Limited Liability (RC)', tin: '', registeredName: '', status: 'unverified', notes: '', documentUrl: '', documents: [] };
   }
 
   async upsertKyb(companyId: string, data: Record<string, any>) {
+    const docsArray = Array.isArray(data.documents) ? data.documents : null;
     if (isPostgresActive()) {
       const res = await getPool()!.query(
-        `INSERT INTO kyb_verifications (company_id, rc_number, business_type, tin, registered_name, status, document_url, notes, verified_by, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW())
+        `INSERT INTO kyb_verifications (company_id, rc_number, business_type, tin, registered_name, status, document_url, documents, notes, verified_by, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
          ON CONFLICT (company_id) DO UPDATE SET
            rc_number = COALESCE(NULLIF($2,''), kyb_verifications.rc_number),
            business_type = COALESCE(NULLIF($3,''), kyb_verifications.business_type),
@@ -842,16 +844,34 @@ export class PrdStore {
            registered_name = COALESCE(NULLIF($5,''), kyb_verifications.registered_name),
            status = COALESCE(NULLIF($6,''), kyb_verifications.status),
            document_url = COALESCE(NULLIF($7,''), kyb_verifications.document_url),
-           notes = COALESCE($8, kyb_verifications.notes),
-           verified_by = COALESCE(NULLIF($9,''), kyb_verifications.verified_by),
+           documents = CASE WHEN $8::jsonb IS NOT NULL THEN $8::jsonb ELSE kyb_verifications.documents END,
+           notes = COALESCE($9, kyb_verifications.notes),
+           verified_by = COALESCE(NULLIF($10,''), kyb_verifications.verified_by),
            updated_at = NOW()
          RETURNING *`,
-        [companyId, data.rcNumber || '', data.businessType || 'Limited Liability (RC)', data.tin || '', data.registeredName || '', data.status || 'pending', data.documentUrl || '', data.notes ?? '', data.verifiedBy || '']
+        [
+          companyId,
+          data.rcNumber || '',
+          data.businessType || 'Limited Liability (RC)',
+          data.tin || '',
+          data.registeredName || '',
+          data.status || 'pending',
+          data.documentUrl || '',
+          docsArray !== null ? JSON.stringify(docsArray) : null,
+          data.notes ?? '',
+          data.verifiedBy || ''
+        ]
       );
       return res.rows[0];
     }
     const db = this.readJson();
-    db.kyb[companyId] = { ...(db.kyb[companyId] || {}), ...data, companyId, updatedAt: new Date().toISOString() };
+    db.kyb[companyId] = {
+      ...(db.kyb[companyId] || {}),
+      ...data,
+      documents: docsArray !== null ? docsArray : db.kyb[companyId]?.documents || [],
+      companyId,
+      updatedAt: new Date().toISOString()
+    };
     this.writeJson(db);
     return db.kyb[companyId];
   }
