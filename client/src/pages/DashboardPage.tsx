@@ -147,6 +147,8 @@ export const DashboardPage: React.FC = () => {
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [recruitModalTrigger, setRecruitModalTrigger] = useState(0);
+  const [trainingModalTrigger, setTrainingModalTrigger] = useState(0);
+  const [crmModalTrigger, setCrmModalTrigger] = useState(0);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showStatusInfo, setShowStatusInfo] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'growth' | 'scale' | 'enterprise'>('scale');
@@ -194,6 +196,14 @@ export const DashboardPage: React.FC = () => {
     }
     if (activeView === 'recruitment-kym') {
       setRecruitModalTrigger((n) => n + 1);
+      return;
+    }
+    if (activeView === 'brand-training') {
+      setTrainingModalTrigger((n) => n + 1);
+      return;
+    }
+    if (activeView === 'crm-erp') {
+      setCrmModalTrigger((n) => n + 1);
       return;
     }
     setCreateTarget(target);
@@ -1315,7 +1325,11 @@ export const DashboardPage: React.FC = () => {
                   {/* VIEW 2: CRM & COMMISSIONS */}
                   {activeView === 'crm-erp' && (
                     <div className="space-y-6">
-                      <CrmCommissionHub legacyMarketers={marketerNames} searchQuery={searchQuery} />
+                      <CrmCommissionHub
+                        legacyMarketers={marketerNames}
+                        searchQuery={searchQuery}
+                        openCreateTrigger={crmModalTrigger}
+                      />
                       {filteredLeads.length > 0 && (
                         <div className="overflow-x-auto pt-4 border-t border-slate-100">
                           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
@@ -1355,7 +1369,11 @@ export const DashboardPage: React.FC = () => {
                   {/* VIEW 3: BRAND TRAINING */}
                   {activeView === 'brand-training' && (
                     <div className="space-y-6">
-                      <BrandTrainingHub legacyMarketers={marketerNames} searchQuery={searchQuery} />
+                      <BrandTrainingHub
+                        legacyMarketers={marketerNames}
+                        searchQuery={searchQuery}
+                        openCreateTrigger={trainingModalTrigger}
+                      />
                       {filteredTraining.length > 0 && (
                         <div className="overflow-x-auto pt-4 border-t border-slate-100">
                           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">

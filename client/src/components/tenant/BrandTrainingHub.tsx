@@ -74,9 +74,14 @@ function readFileAsDataUrl(file: File): Promise<string> {
 interface Props {
   legacyMarketers: string[];
   searchQuery?: string;
+  openCreateTrigger?: number;
 }
 
-export const BrandTrainingHub: React.FC<Props> = ({ legacyMarketers, searchQuery = '' }) => {
+export const BrandTrainingHub: React.FC<Props> = ({
+  legacyMarketers,
+  searchQuery = '',
+  openCreateTrigger = 0
+}) => {
   const { company, employee, hasPermission } = useAuth();
   const toast = useToast();
   const canManage = hasPermission('Manage marketers', 'Manage settings');
@@ -109,6 +114,14 @@ export const BrandTrainingHub: React.FC<Props> = ({ legacyMarketers, searchQuery
 
   // Certificate Print Modal
   const [certRow, setCertRow] = useState<TenantRecordRow | null>(null);
+
+  React.useEffect(() => {
+    if (openCreateTrigger > 0) {
+      setEditingId(null);
+      setForm(emptyCourseForm());
+      setShowModal(true);
+    }
+  }, [openCreateTrigger]);
 
   const allMarketerNames = useMemo(() => {
     const set = new Set<string>(legacyMarketers);

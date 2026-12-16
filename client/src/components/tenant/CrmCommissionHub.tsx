@@ -81,9 +81,14 @@ const emptyDealForm = () => ({
 interface Props {
   legacyMarketers: string[];
   searchQuery?: string;
+  openCreateTrigger?: number;
 }
 
-export const CrmCommissionHub: React.FC<Props> = ({ legacyMarketers, searchQuery = '' }) => {
+export const CrmCommissionHub: React.FC<Props> = ({
+  legacyMarketers,
+  searchQuery = '',
+  openCreateTrigger = 0
+}) => {
   const { formatCurrency, settings } = useSiteConfig();
   const toast = useToast();
 
@@ -124,6 +129,14 @@ export const CrmCommissionHub: React.FC<Props> = ({ legacyMarketers, searchQuery
     });
     return Array.from(names).filter(Boolean);
   }, [legacyMarketers, kymMarketers.records]);
+
+  React.useEffect(() => {
+    if (openCreateTrigger > 0) {
+      setEditingDealId(null);
+      setDealForm({ ...emptyDealForm(), assignedTo: allMarketerNames[0] || '' });
+      setShowDealModal(true);
+    }
+  }, [openCreateTrigger]);
 
   // Executive KPIs
   const kpis = useMemo(() => {
