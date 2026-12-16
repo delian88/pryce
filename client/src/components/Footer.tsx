@@ -110,6 +110,26 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/advisor" className="hover:text-pryce-cyan transition-colors">
+                  Pryce Advisor (Free AI Plan)
+                </Link>
+              </li>
+              <li>
+                <Link to="/legal/privacy" className="hover:text-pryce-cyan transition-colors">
+                  Privacy Policy (NDPA)
+                </Link>
+              </li>
+              <li>
+                <Link to="/legal/terms" className="hover:text-pryce-cyan transition-colors">
+                  Terms &amp; Refund Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/legal/dpa" className="hover:text-pryce-cyan transition-colors">
+                  Data Processing Agreement
+                </Link>
+              </li>
+              <li>
                 <Link to="/about" className="hover:text-pryce-cyan transition-colors">
                   About Pryce
                 </Link>

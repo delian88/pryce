@@ -48,6 +48,7 @@ import {
   shotoraRequest,
   verifyShotoraSignature
 } from './shotora.js';
+import { PrdStore, calcVatKobo, PARTNER_DEFINITIONS } from './prdStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -57,6 +58,35 @@ const PORT = process.env.PORT || 5000;
 const log = createLogger('Server');
 
 app.use(requestLogger);
+
+// SEC-14: Security headers on every response
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+// SEC-10: Sliding-window rate limiter helper
+const rateBuckets = new Map<string, number[]>();
+function rateLimit(bucket: string, maxRequests: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const key = `${bucket}:${getClientIp(req)}`;
+    const now = Date.now();
+    const hits = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+    if (hits.length >= maxRequests) {
+      res.status(429).json({ success: false, message: 'Too many requests. Please wait a moment and try again.' });
+      return;
+    }
+    hits.push(now);
+    rateBuckets.set(key, hits);
+    next();
+  };
+}
 
 app.use(cors({
   origin: '*',
@@ -84,6 +114,7 @@ if (!fs.existsSync(SUBMISSIONS_FILE)) {
 const companyStore = new CompanyStore(DATA_DIR);
 const adminStore = new AdminStore(DATA_DIR);
 const tenantStore = new TenantStore(DATA_DIR);
+const prdStore = new PrdStore(DATA_DIR);
 
 interface AuthenticatedRequest extends Request {
   company?: CompanyRecord;
@@ -3333,6 +3364,358 @@ app.get('/api/submissions', async (_req: Request, res: Response) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// PRD v1.0 Modules: Health (OPS-7), Pryce Advisor (ADV-1..7), Prepaid Ad Wallet
+// & Double-Entry Kobo Ledger (MON-1..8), KYB/Consent (ACC-2, ACC-5), Phase 2
+// Media Configurator (MED-1..7, OPS-2), Pryce Reach (RCH-1..4), Pryce Loyalty
+// (LOY-1..6), Restricted-Category Queue (ADM-4) & Partner Gateway (ADM-1)
+// ---------------------------------------------------------------------------
+
+app.get('/api/health', async (_req: Request, res: Response) => {
+  const shotora = getPublicShotoraConfig();
+  const partners = await prdStore.listPartnerIntegrations().catch(() => []);
+  res.json({
+    ok: true,
+    timestamp: new Date().toISOString(),
+    timezone: 'Africa/Lagos',
+    storage: isPostgresActive() ? 'postgresql' : 'json',
+    smtpConfigured: isSmtpConfigured(),
+    shotora: { mode: shotora.mode, configured: shotora.activeConfigured },
+    partners: partners.map((p: any) => ({ id: p.partnerId, mode: p.mode, health: p.healthStatus }))
+  });
+});
+
+// Pryce Advisor (Public free consultation + Authenticated workspace + Expert Review Desk)
+app.post('/api/public/advisor', rateLimit('advisor', 10, 24 * 60 * 60 * 1000), async (req: Request, res: Response) => {
+  try {
+    const intake = req.body || {};
+    if (!intake.businessName || !intake.industry) {
+      res.status(400).json({ success: false, message: 'Business name and industry are required.' });
+      return;
+    }
+    const session = await prdStore.createAdvisorSession(intake, null);
+    res.status(201).json({ success: true, session });
+  } catch (err: any) {
+    console.error('[Advisor] Public error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Unable to generate Advisor plan.' });
+  }
+});
+
+app.get('/api/tenant/advisor', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const sessions = await prdStore.listAdvisorSessions(req.company!.id);
+  res.json({ success: true, sessions });
+});
+
+app.post('/api/tenant/advisor', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const intake = {
+      businessName: req.company!.companyName,
+      industry: req.company!.industry || 'General Commerce',
+      email: req.company!.email,
+      phone: req.company!.phone || '',
+      ...req.body
+    };
+    const session = await prdStore.createAdvisorSession(intake, req.company!.id);
+    res.status(201).json({ success: true, session });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message || 'Unable to generate Advisor plan.' });
+  }
+});
+
+app.post('/api/tenant/advisor/:id/request-expert', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const updated = await prdStore.updateAdvisorStatus(String(req.params.id), { status: 'expert_requested' });
+    if (!updated) {
+      res.status(404).json({ success: false, message: 'Advisor plan not found.' });
+      return;
+    }
+    res.json({ success: true, session: updated, message: 'Submitted to Pryce Strategist Desk for expert review.' });
+  } catch (err: any) {
+    res.status(409).json({ success: false, message: err.message });
+  }
+});
+
+app.get('/api/admin/advisor', requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  const sessions = await prdStore.listAdvisorSessions();
+  res.json({ success: true, sessions });
+});
+
+app.patch('/api/admin/advisor/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { status, expertNotes, expectedVersion } = req.body || {};
+    const updated = await prdStore.updateAdvisorStatus(String(req.params.id), {
+      status: status || 'expert_reviewed',
+      expertNotes: typeof expertNotes === 'string' ? expertNotes : undefined,
+      reviewedBy: req.admin!.email,
+      expectedVersion: expectedVersion !== undefined ? Number(expectedVersion) : undefined
+    });
+    if (!updated) {
+      res.status(404).json({ success: false, message: 'Advisor session not found.' });
+      return;
+    }
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: 'ADVISOR_EXPERT_REVIEWED',
+      target: updated.businessName || updated.id,
+      details: { status: updated.status, version: updated.version },
+      ipAddress: getClientIp(req)
+    });
+    res.json({ success: true, session: updated, message: 'Advisor plan marked as Expert Reviewed.' });
+  } catch (err: any) {
+    const isConflict = String(err.message || '').startsWith('VERSION_CONFLICT');
+    res.status(isConflict ? 409 : 500).json({ success: false, message: err.message });
+  }
+});
+
+// Prepaid Ad Wallet & Integer-Kobo Ledger (BIL-4, MON-1..4, MON-8)
+app.get('/api/tenant/wallet', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const wallet = await prdStore.getWallet(req.company!.id);
+  res.json({ success: true, wallet });
+});
+
+app.post('/api/tenant/wallet/entry', requireAuth, requirePermission('Manage billing', 'Manage campaigns'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { entryType, amountNaira, idempotencyKey, description, reference, includeVat } = req.body || {};
+    if (!['topup', 'hold', 'release', 'spend', 'mgmt_fee', 'refund', 'deposit'].includes(String(entryType))) {
+      res.status(400).json({ success: false, message: 'Invalid wallet entry type.' });
+      return;
+    }
+    const amountKobo = Math.round((Number(amountNaira) || 0) * 100);
+    if (amountKobo <= 0) {
+      res.status(400).json({ success: false, message: 'Amount must be greater than zero.' });
+      return;
+    }
+    const vatKobo = includeVat ? calcVatKobo(amountKobo) : 0;
+    const key = String(idempotencyKey || `wl_${req.company!.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+    const result = await prdStore.postWalletEntry({
+      companyId: req.company!.id,
+      idempotencyKey: key,
+      entryType,
+      amountKobo,
+      vatKobo,
+      reference: reference ? String(reference) : undefined,
+      description: String(description || `${entryType} transaction`)
+    });
+    const wallet = await prdStore.getWallet(req.company!.id);
+    res.json({
+      success: true,
+      duplicate: result.duplicate,
+      wallet,
+      message: result.duplicate ? 'Duplicate idempotency key ignored.' : `Wallet ${entryType} recorded in integer-kobo ledger.`
+    });
+  } catch (err: any) {
+    res.status(400).json({ success: false, message: err.message || 'Wallet transaction failed.' });
+  }
+});
+
+// KYB / CAC Verification & NDPA Consent / DPA / Global Opt-Out (ACC-2, ACC-5, INT-10)
+app.get('/api/tenant/kyb', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const [kyb, consents] = await Promise.all([
+    prdStore.getKyb(req.company!.id),
+    prdStore.listConsents(req.company!.id)
+  ]);
+  res.json({ success: true, kyb, consents });
+});
+
+app.put('/api/tenant/kyb', requireAuth, requirePermission('Manage settings'), async (req: AuthenticatedRequest, res: Response) => {
+  const { rcNumber, businessType, tin, registeredName, documentUrl } = req.body || {};
+  const kyb = await prdStore.upsertKyb(req.company!.id, {
+    rcNumber: String(rcNumber || '').trim(),
+    businessType: String(businessType || 'Limited Liability (RC)').trim(),
+    tin: String(tin || '').trim(),
+    registeredName: String(registeredName || req.company!.companyName).trim(),
+    documentUrl: String(documentUrl || '').trim(),
+    status: 'pending'
+  });
+  res.json({ success: true, kyb, message: 'KYB / CAC details submitted for Dojah/Prembly verification.' });
+});
+
+app.post('/api/tenant/consents', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const { recordType, lawfulBasis, contactIdentifier, details } = req.body || {};
+  if (!['dpa', 'list_upload', 'opt_out'].includes(String(recordType))) {
+    res.status(400).json({ success: false, message: 'Invalid consent record type.' });
+    return;
+  }
+  const rec = await prdStore.addConsent(req.company!.id, {
+    recordType,
+    lawfulBasis: String(lawfulBasis || 'Explicit Consent (NDPA 2023)'),
+    contactIdentifier: String(contactIdentifier || ''),
+    details: details || {}
+  });
+  res.status(201).json({ success: true, record: rec, message: 'NDPA consent / opt-out record logged.' });
+});
+
+app.patch('/api/admin/kyb/:companyId', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  const { status, notes } = req.body || {};
+  const kyb = await prdStore.upsertKyb(String(req.params.companyId), {
+    status: status === 'verified' ? 'verified' : status === 'rejected' ? 'rejected' : 'pending',
+    notes: String(notes || ''),
+    verifiedBy: req.admin!.email
+  });
+  res.json({ success: true, kyb, message: `KYB status updated to ${status}.` });
+});
+
+// Phase 2 Outdoor & Broadcast Media Configurator & 48h Slot Holds (MED-1..7, OPS-2)
+app.get('/api/public/media-inventory', async (_req: Request, res: Response) => {
+  const inventory = await prdStore.listMediaInventory();
+  res.json({ success: true, inventory });
+});
+
+app.get('/api/tenant/media/bookings', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const [inventory, bookings] = await Promise.all([
+    prdStore.listMediaInventory(),
+    prdStore.listMediaBookings(req.company!.id)
+  ]);
+  res.json({ success: true, inventory, bookings });
+});
+
+app.post('/api/tenant/media/bookings', requireAuth, requirePermission('Manage campaigns', 'Manage billing'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { itemIds, flightStart, flightEnd } = req.body || {};
+    if (!Array.isArray(itemIds) || itemIds.length === 0) {
+      res.status(400).json({ success: false, message: 'Select at least one media slot.' });
+      return;
+    }
+    const booking = await prdStore.createMediaBooking(
+      req.company!.id,
+      itemIds.map(String),
+      String(flightStart || new Date().toISOString().slice(0, 10)),
+      String(flightEnd || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))
+    );
+    res.status(201).json({
+      success: true,
+      booking,
+      message: 'Media basket submitted! Slots are held for 48 hours pending media buyer confirmation.'
+    });
+  } catch (err: any) {
+    res.status(400).json({ success: false, message: err.message || 'Unable to submit media basket.' });
+  }
+});
+
+// Pryce Reach B2B Outreach (RCH-1..4 — zero raw list export)
+app.get('/api/tenant/reach', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const campaigns = await prdStore.listReachCampaigns(req.company!.id);
+  res.json({ success: true, campaigns });
+});
+
+app.post('/api/tenant/reach', requireAuth, requirePermission('Manage campaigns'), async (req: AuthenticatedRequest, res: Response) => {
+  const { name, industry, state, lga, targetCount, sequenceSteps } = req.body || {};
+  if (!name || !industry || !state) {
+    res.status(400).json({ success: false, message: 'Campaign name, target industry, and state are required.' });
+    return;
+  }
+  const campaign = await prdStore.createReachCampaign(req.company!.id, {
+    name: String(name),
+    industry: String(industry),
+    state: String(state),
+    lga: lga ? String(lga) : 'All LGAs',
+    targetCount: Number(targetCount) || 500,
+    sequenceSteps: Array.isArray(sequenceSteps) && sequenceSteps.length > 0 ? sequenceSteps : ['Email', 'ShotoraAI Call', 'DND SMS', 'WhatsApp (Opt-in Only)']
+  });
+  res.status(201).json({ success: true, campaign, message: 'Pryce Reach B2B outreach campaign launched (NDPA compliant, zero raw export).' });
+});
+
+// Pryce Loyalty White-Label Token Engine (LOY-1..6, OPS-4)
+app.get('/api/tenant/loyalty', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const data = await prdStore.getLoyalty(req.company!.id, req.company!.companyName);
+  res.json({ success: true, ...data });
+});
+
+app.put('/api/tenant/loyalty', requireAuth, requirePermission('Manage campaigns', 'Manage settings'), async (req: AuthenticatedRequest, res: Response) => {
+  await prdStore.updateLoyaltyProgram(req.company!.id, req.body || {});
+  const data = await prdStore.getLoyalty(req.company!.id, req.company!.companyName);
+  res.json({ success: true, ...data, message: 'Loyalty token rules updated.' });
+});
+
+app.post('/api/tenant/loyalty/events', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { customerPhone, entryType, tokens, receiptRef, channel } = req.body || {};
+    if (!customerPhone || !['earn', 'redeem'].includes(String(entryType))) {
+      res.status(400).json({ success: false, message: 'Customer phone and valid event type (earn/redeem) are required.' });
+      return;
+    }
+    const event = await prdStore.postLoyaltyEvent(req.company!.id, {
+      customerPhone: String(customerPhone),
+      entryType,
+      tokens: Number(tokens) || 10,
+      receiptRef: receiptRef ? String(receiptRef) : undefined,
+      channel: channel ? String(channel) : 'whatsapp'
+    });
+    const data = await prdStore.getLoyalty(req.company!.id, req.company!.companyName);
+    res.status(201).json({ success: true, event, ...data, message: `Loyalty ${entryType} recorded.` });
+  } catch (err: any) {
+    res.status(409).json({ success: false, message: err.message });
+  }
+});
+
+// Restricted-Category Compliance Review Queue (ADM-4: loans, betting, health, alcohol)
+app.get('/api/tenant/restricted-reviews', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const reviews = await prdStore.listRestrictedReviews(req.company!.id);
+  res.json({ success: true, reviews });
+});
+
+app.post('/api/tenant/restricted-reviews', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const { campaignTitle, category, arconRef, nafdacRef } = req.body || {};
+  if (!campaignTitle || !category) {
+    res.status(400).json({ success: false, message: 'Campaign title and restricted category are required.' });
+    return;
+  }
+  const review = await prdStore.createRestrictedReview({
+    companyId: req.company!.id,
+    companyName: req.company!.companyName,
+    campaignTitle: String(campaignTitle),
+    category: String(category),
+    arconRef: String(arconRef || ''),
+    nafdacRef: String(nafdacRef || '')
+  });
+  res.status(201).json({ success: true, review, message: 'Submitted to Pryce Compliance Desk for pre-launch review.' });
+});
+
+app.get('/api/admin/restricted-reviews', requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  const reviews = await prdStore.listRestrictedReviews();
+  res.json({ success: true, reviews });
+});
+
+app.patch('/api/admin/restricted-reviews/:id', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  const { status, reviewerNotes } = req.body || {};
+  const review = await prdStore.resolveRestrictedReview(
+    String(req.params.id),
+    status === 'approved' ? 'approved' : 'rejected',
+    req.admin!.email,
+    String(reviewerNotes || '')
+  );
+  if (!review) {
+    res.status(404).json({ success: false, message: 'Compliance review not found.' });
+    return;
+  }
+  res.json({ success: true, review, message: `Restricted campaign ${status}.` });
+});
+
+// Super Admin Unified Partner Integration Gateway (ADM-1, INT-1, INT-4, INT-7)
+app.get('/api/admin/integrations', requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  const integrations = await prdStore.listPartnerIntegrations();
+  res.json({ success: true, definitions: PARTNER_DEFINITIONS, integrations });
+});
+
+app.put('/api/admin/integrations/:partnerId', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { mode, config } = req.body || {};
+    const saved = await prdStore.savePartnerIntegration(String(req.params.partnerId), { mode, config });
+    await adminStore.logAudit({
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
+      action: 'PARTNER_INTEGRATION_UPDATED',
+      target: saved.displayName || saved.partnerId,
+      details: { mode: saved.mode, healthStatus: saved.healthStatus },
+      ipAddress: getClientIp(req)
+    });
+    res.json({ success: true, integration: saved, message: `${saved.displayName} saved (${saved.mode.toUpperCase()} mode).` });
+  } catch (err: any) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
 // Serve the built client (production / Docker). Override location with CLIENT_DIST_DIR.
 const CLIENT_DIST_DIR = process.env.CLIENT_DIST_DIR
   ? path.resolve(process.env.CLIENT_DIST_DIR)
@@ -3366,6 +3749,7 @@ async function startServer() {
   await loadSmtpFromDb();
   await loadShotoraConfigFromDb();
   await adminStore.bootstrapDefaults();
+  await prdStore.bootstrapDefaults();
   app.listen(PORT, () => {
     log.info(`Listening on http://0.0.0.0:${PORT} (storage: ${isPostgresActive() ? 'PostgreSQL' : 'JSON files'})`);
   });

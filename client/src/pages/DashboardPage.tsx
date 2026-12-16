@@ -47,6 +47,8 @@ import { CrmCommissionHub } from '../components/tenant/CrmCommissionHub';
 import { BrandTrainingHub } from '../components/tenant/BrandTrainingHub';
 import { InventoryMovementHub } from '../components/tenant/InventoryMovementHub';
 import { ShotoraAiHub } from '../components/tenant/ShotoraAiHub';
+import { AdvisorPage } from '../pages/AdvisorPage';
+import { AdWalletHub, MediaConfiguratorHub, ReachLoyaltyHub, KybComplianceHub } from '../components/tenant/GrowthModulesHub';
 
 type NavView = 'overview' | ModuleId;
 
@@ -121,6 +123,11 @@ const MARKETING_SUBMENU: { id: string; label: string; to: string }[] = [
 ];
 
 const TENANT_ITEMS: { id: string; label: string; description: string; icon: React.ReactNode }[] = [
+  { id: 'advisor', label: 'Pryce Advisor', description: 'AI marketing consultation, 90-day roadmap, cost split & expert review desk', icon: <TrendingUp className="w-4 h-4 shrink-0" /> },
+  { id: 'ad-wallet', label: 'Prepaid Ad Wallet', description: 'Integer-kobo double-entry ad wallet, Uverus virtual account & campaign holds', icon: <Wallet className="w-4 h-4 shrink-0" /> },
+  { id: 'media-outdoor', label: 'Outdoor & Broadcast', description: 'Phase 2 Billboards, LED, Radio, TV & Transit configurator with 48h holds', icon: <Globe className="w-4 h-4 shrink-0" /> },
+  { id: 'reach-loyalty', label: 'Reach & Loyalty', description: 'Pryce Reach B2B outreach sequences & white-label Loyalty token ledger', icon: <Megaphone className="w-4 h-4 shrink-0" /> },
+  { id: 'kyb-compliance', label: 'KYB & Compliance', description: 'CAC KYB verification, NDPA consent / opt-outs & ARCON/NAFDAC reviews', icon: <ShieldCheck className="w-4 h-4 shrink-0" /> },
   { id: 'sales', label: 'Sales & Orders', description: 'Record sales, track orders and monitor revenue', icon: <Wallet className="w-4 h-4 shrink-0" /> },
   { id: 'enquiries', label: 'Customer Enquiries', description: 'Log enquiries and see how ShotoraAI and your team resolve them', icon: <MessageSquare className="w-4 h-4 shrink-0" /> },
   { id: 'tasks', label: 'Tasks & Team Activity', description: 'Pending tasks and marketing team activity log', icon: <ListChecks className="w-4 h-4 shrink-0" /> },
@@ -1025,6 +1032,11 @@ export const DashboardPage: React.FC = () => {
                 <h1 className="text-2xl sm:text-3xl font-black font-display bg-clip-text text-transparent bg-gradient-to-r from-[#1d4ed8] to-pryce-navy tracking-tight">{tenantItem.label}</h1>
                 <p className="text-xs sm:text-sm text-slate-500 mt-1">{tenantItem.description}</p>
               </motion.div>
+              {tenantView === 'advisor' && <AdvisorPage embedded />}
+              {tenantView === 'ad-wallet' && <AdWalletHub />}
+              {tenantView === 'media-outdoor' && <MediaConfiguratorHub />}
+              {tenantView === 'reach-loyalty' && <ReachLoyaltyHub />}
+              {tenantView === 'kyb-compliance' && <KybComplianceHub />}
               {tenantView === 'sales' && <SalesOrdersSection marketers={marketerNames} />}
               {tenantView === 'enquiries' && <EnquiriesSection />}
               {tenantView === 'tasks' && <TasksSection marketers={marketerNames} />}

@@ -160,6 +160,90 @@ export const DEFAULT_PACKAGES: Omit<PackageRecord, 'updatedAt'>[] = [
     ],
     isActive: true,
     sortOrder: 3
+  },
+  {
+    id: 'pkg_spark',
+    slug: 'spark',
+    name: 'Pryce Digital — Spark',
+    badge: 'Phase 1 Digital',
+    teamSize: 'Micro Business (< ₦1m/mo)',
+    tagline:
+      'Done-for-you social posts, WhatsApp order replies, and lead capture with zero jargon for solo founders & shops.',
+    weeklyPrice: 25000,
+    monthlyPrice: 85000,
+    annualPrice: 867000,
+    currency: 'NGN',
+    features: [
+      '12 Branded Social Posts / Month + AI Content Studio',
+      'ShotoraAI WhatsApp & Web Chat Lead Capture',
+      'Prepaid Ad Wallet (Meta Ads at cost) + Pryce CRM',
+      '1,000 Email & DND-Filtered SMS Allowance'
+    ],
+    isActive: true,
+    sortOrder: 4
+  },
+  {
+    id: 'pkg_boost',
+    slug: 'boost',
+    name: 'Pryce Digital — Boost',
+    badge: 'SME Favourite',
+    teamSize: 'Growing SME (₦1m–₦15m/mo)',
+    tagline:
+      'Meta & Google Ads, automated WhatsApp & email follow-up, landing pages, and live Cost-Per-Lead dashboard.',
+    weeklyPrice: 45000,
+    monthlyPrice: 150000,
+    annualPrice: 1530000,
+    currency: 'NGN',
+    features: [
+      'Meta + Google Ads Management (Prepaid Ad Wallet)',
+      '20 Social Posts + Conversion Landing Page + SEO Basics',
+      'ShotoraAI WhatsApp Qualification + 5,000 Email/SMS Credits',
+      '3-Month Minimum · 5% Quarterly / 15% Annual Discount'
+    ],
+    isActive: true,
+    sortOrder: 5
+  },
+  {
+    id: 'pkg_surge',
+    slug: 'surge',
+    name: 'Pryce Digital — Surge',
+    badge: 'High Velocity',
+    teamSize: 'Scaling Brand (₦15m–₦50m/mo)',
+    tagline:
+      'Full-funnel digital acquisition with Creator UGC, Pryce Reach B2B outreach, SEO, and IgniteERP revenue sync.',
+    weeklyPrice: 82000,
+    monthlyPrice: 280000,
+    annualPrice: 2856000,
+    currency: 'NGN',
+    features: [
+      'Meta, Google, TikTok & LinkedIn Ads + Creator UGC Briefs',
+      'Pryce Reach B2B Outreach (Email + ShotoraAI Call + SMS)',
+      'IgniteERP Lead & Invoice Sync + Revenue Attribution',
+      'Dedicated Strategist Review Desk & Monthly Board PDF'
+    ],
+    isActive: true,
+    sortOrder: 6
+  },
+  {
+    id: 'pkg_command',
+    slug: 'command',
+    name: 'Pryce Digital — Command',
+    badge: 'Multi-Brand',
+    teamSize: 'National / Multi-City Brand',
+    tagline:
+      'Multi-brand workspaces, Pryce Loyalty token engine, Phase 2 Outdoor & Broadcast priority buyer desk, and BI API.',
+    weeklyPrice: 160000,
+    monthlyPrice: 550000,
+    annualPrice: 5610000,
+    currency: 'NGN',
+    features: [
+      'Multi-Brand Workspaces + Full Omnichannel Paid & Organic',
+      'Pryce Loyalty White-Label Token Engine + Receipt AI',
+      'Priority Phase 2 Billboard/Radio/TV Configurator Desk',
+      'Outbound Reporting API + Dedicated Uverus Banking Rail'
+    ],
+    isActive: true,
+    sortOrder: 7
   }
 ];
 

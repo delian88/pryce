@@ -162,6 +162,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                 </Link>
 
                 <Link
+                  to="/advisor"
+                  className={`text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${location.pathname === '/advisor'
+                      ? 'text-pryce-blue font-bold'
+                      : 'text-slate-700 hover:text-pryce-blue'
+                    }`}
+                >
+                  Pryce Advisor
+                </Link>
+
+                <Link
                   to="/contact"
                   className={`text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${location.pathname === '/contact'
                       ? 'text-pryce-blue font-bold'
@@ -279,6 +289,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenEvaluation }) => {
                   className="px-3 py-2 text-base font-semibold text-slate-800 rounded-lg hover:bg-slate-50"
                 >
                   About Pryce
+                </Link>
+
+                <Link
+                  to="/advisor"
+                  className={`text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${location.pathname === '/advisor'
+                      ? 'text-pryce-blue font-bold'
+                      : 'text-slate-700 hover:text-pryce-blue'
+                    }`}
+                >
+                  Pryce Advisor
                 </Link>
 
                 <Link

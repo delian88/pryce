@@ -21,6 +21,9 @@ import { ConsultingPage } from './pages/ConsultingPage';
 import { IntegratedSalesPage } from './pages/IntegratedSalesPage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
+import { AdvisorPage } from './pages/AdvisorPage';
+import { LegalPage } from './pages/LegalPage';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -72,10 +75,13 @@ function AppShell() {
           <Route path="/services/integrated-sales" element={<IntegratedSalesPage onOpenEvaluation={handleOpenEvaluation} />} />
           <Route path="/about" element={<AboutPage onOpenEvaluation={handleOpenEvaluation} />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/advisor" element={<AdvisorPage />} />
+          <Route path="/legal/:doc" element={<LegalPage />} />
           <Route path="*" element={<Home onOpenEvaluation={handleOpenEvaluation} />} />
         </Routes>
       </main>
       {!isFullScreenApp && <Footer />}
+      {!isFullScreenApp && <CookieConsentBanner />}
       <EvaluationModal
         isOpen={isEvaluationOpen}
         onClose={() => setIsEvaluationOpen(false)}
