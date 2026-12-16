@@ -22,7 +22,9 @@ export const RECORD_KINDS = [
   'ai_content',
   'marketer_kym',
   'crm_deal',
-  'commission'
+  'commission',
+  'training_course',
+  'training_attempt'
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -45,7 +47,9 @@ export const REQUIRED_FIELDS: Record<RecordKind, string[]> = {
   ai_content: ['tool', 'output'],
   marketer_kym: ['fullName', 'email'],
   crm_deal: ['clientName'],
-  commission: ['marketerName', 'amount']
+  commission: ['marketerName', 'amount'],
+  training_course: ['title'],
+  training_attempt: ['courseId', 'learnerName']
 };
 
 export const PERMISSIONS = [
@@ -140,7 +144,9 @@ export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: strin
   ai_content: { read: ['Manage campaigns', 'View dashboard'], write: ['Manage campaigns'] },
   marketer_kym: { read: ['Manage marketers', 'View dashboard'], write: ['Manage marketers'] },
   crm_deal: { read: ['Manage CRM & leads', 'Manage sales', 'View dashboard', 'View reports'], write: ['Manage CRM & leads', 'Manage sales'] },
-  commission: { read: ['Manage CRM & leads', 'Manage sales', 'Manage billing', 'View reports'], write: ['Manage CRM & leads', 'Manage billing'] }
+  commission: { read: ['Manage CRM & leads', 'Manage sales', 'Manage billing', 'View reports'], write: ['Manage CRM & leads', 'Manage billing'] },
+  training_course: { read: ['Manage marketers', 'Manage campaigns', 'View dashboard'], write: ['Manage marketers', 'Manage settings'] },
+  training_attempt: { read: ['Manage marketers', 'View dashboard', 'View reports'], write: ['View dashboard', 'Manage marketers'] }
 };
 
 export interface EmployeeContext {

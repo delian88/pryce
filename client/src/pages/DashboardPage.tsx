@@ -44,6 +44,7 @@ import { MarketingHubTabs } from '../components/tenant/MarketingHubTabs';
 import { RolesUsersHub } from '../components/tenant/RolesUsersHub';
 import { RecruitmentKymHub, MyKymPortal } from '../components/tenant/RecruitmentKymHub';
 import { CrmCommissionHub } from '../components/tenant/CrmCommissionHub';
+import { BrandTrainingHub } from '../components/tenant/BrandTrainingHub';
 
 type NavView = 'overview' | ModuleId;
 
@@ -318,7 +319,8 @@ export const DashboardPage: React.FC = () => {
   const canAccessNav = (id: NavView): boolean => {
     if (!employee) return true;
     if (id === 'overview') return hasPermission('View dashboard');
-    if (id === 'recruitment-kym' || id === 'brand-training') return hasPermission('Manage marketers');
+    if (id === 'recruitment-kym') return hasPermission('Manage marketers');
+    if (id === 'brand-training') return hasPermission('Manage marketers', 'View dashboard', 'Manage campaigns');
     if (id === 'crm-erp') return hasPermission('Manage CRM & leads');
     if (id === 'marketing-tools') return hasPermission('Manage campaigns');
     if (id === 'inventory-movement') return hasPermission('Manage inventory');
@@ -1352,43 +1354,38 @@ export const DashboardPage: React.FC = () => {
 
                   {/* VIEW 3: BRAND TRAINING */}
                   {activeView === 'brand-training' && (
-                    <div className="overflow-x-auto">
-                      {filteredTraining.length === 0 ? (
-                        <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3 bg-slate-50/50">
-                          <p className="text-sm font-semibold text-slate-700">No brand training modules added yet.</p>
-                          <button
-                            onClick={openCreateForCurrentView}
-                            className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-sm"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add Brand / Product Course</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <table className="w-full text-left border-collapse min-w-[540px]">
-                          <thead>
-                            <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                              <th className="py-3 px-4">Training Module</th>
-                              <th className="py-3 px-4">Category</th>
-                              <th className="py-3 px-4">Progress</th>
-                              <th className="py-3 px-4 text-right">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                            {filteredTraining.map((t) => (
-                              <tr key={t.id} className="hover:bg-[#eef4ff] transition-colors">
-                                <td className="py-3.5 px-4 font-bold text-slate-800">{t.title}</td>
-                                <td className="py-3.5 px-4 text-slate-600">{t.category}</td>
-                                <td className="py-3.5 px-4 text-slate-600">{t.progressPct}%</td>
-                                <td className="py-3.5 px-4 text-right">
-                                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
-                                    {t.status}
-                                  </span>
-                                </td>
+                    <div className="space-y-6">
+                      <BrandTrainingHub legacyMarketers={marketerNames} searchQuery={searchQuery} />
+                      {filteredTraining.length > 0 && (
+                        <div className="overflow-x-auto pt-4 border-t border-slate-100">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
+                            Quick Training Modules
+                          </div>
+                          <table className="w-full text-left border-collapse min-w-[540px]">
+                            <thead>
+                              <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                <th className="py-3 px-4">Training Module</th>
+                                <th className="py-3 px-4">Category</th>
+                                <th className="py-3 px-4">Progress</th>
+                                <th className="py-3 px-4 text-right">Status</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                              {filteredTraining.map((t) => (
+                                <tr key={t.id} className="hover:bg-[#eef4ff] transition-colors">
+                                  <td className="py-3.5 px-4 font-bold text-slate-800">{t.title}</td>
+                                  <td className="py-3.5 px-4 text-slate-600">{t.category}</td>
+                                  <td className="py-3.5 px-4 text-slate-600">{t.progressPct}%</td>
+                                  <td className="py-3.5 px-4 text-right">
+                                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                                      {t.status}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       )}
                     </div>
                   )}

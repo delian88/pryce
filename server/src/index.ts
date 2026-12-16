@@ -830,6 +830,7 @@ function cleanRecordData(input: unknown, kind?: RecordKind): Record<string, any>
   const isSocialPost = kind === 'social_post';
   const isAiContent = kind === 'ai_content';
   const isMarketerKym = kind === 'marketer_kym';
+  const isTrainingCourse = kind === 'training_course';
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(key)) continue;
     if (typeof value === 'string') {
@@ -837,9 +838,10 @@ function cleanRecordData(input: unknown, kind?: RecordKind): Record<string, any>
         (isCollateral && ['logoUrl', 'bgImage'].includes(key)) ||
         (isSocialPost && key === 'videoUrl') ||
         (isAiContent && key === 'imageUrl') ||
-        (isMarketerKym && ['passportPhoto', 'govIdDoc', 'proofOfAddressDoc', 'signedNdaDoc'].includes(key))
+        (isMarketerKym && ['passportPhoto', 'govIdDoc', 'proofOfAddressDoc', 'signedNdaDoc'].includes(key)) ||
+        (isTrainingCourse && key === 'materialUrl')
           ? 1_200_000
-          : isAiContent && key === 'output'
+          : (isAiContent && key === 'output') || (isTrainingCourse && key === 'content')
           ? 20_000
           : 2000;
       out[key] = value.slice(0, limit);
@@ -872,6 +874,19 @@ function cleanRecordData(input: unknown, kind?: RecordKind): Record<string, any>
             uppercase: Boolean(v.uppercase),
             align: ['left', 'center', 'right'].includes(v.align) ? v.align : 'left'
           }));
+      } else if (isTrainingCourse && key === 'quiz') {
+        out[key] = value
+          .filter((v) => v && typeof v === 'object')
+          .slice(0, 30)
+          .map((v: any) => ({
+            id: String(v.id || '').slice(0, 50),
+            question: String(v.question || '').slice(0, 500),
+            options: Array.isArray(v.options)
+              ? v.options.slice(0, 4).map((o: any) => String(o || '').slice(0, 250))
+              : ['', '', '', ''],
+            correctIndex: Math.min(3, Math.max(0, Number(v.correctIndex) || 0))
+          }))
+          .filter((v) => Boolean(v.question));
       } else {
         out[key] = value
           .filter((v) => typeof v === 'string')
@@ -1985,6 +2000,181 @@ app.patch('/api/tenant/commissions/:id/status', requireAuth, requirePermission('
   } catch (err) {
     console.error('[CommissionStatus] Error:', err);
     res.status(500).json({ success: false, message: 'Unable to update commission status.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Brand & Product Training LMS (Quiz Grading, Certifications & Starter Seed)
+// ---------------------------------------------------------------------------
+app.post('/api/tenant/training/courses/:id/submit-quiz', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const courseId = String(req.params.id);
+    const courses = await tenantStore.listRecords(req.company!.id, 'training_course');
+    const course = courses.find((c) => c.id === courseId);
+    if (!course) {
+      res.status(404).json({ success: false, message: 'Training course not found.' });
+      return;
+    }
+
+    const d = course.data;
+    const quiz: { question: string; options: string[]; correctIndex: number }[] = Array.isArray(d.quiz) ? d.quiz : [];
+    const answers: number[] = Array.isArray(req.body?.answers) ? req.body.answers.map((a: any) => Number(a)) : [];
+    const passingScore = Math.min(100, Math.max(0, Number(d.passingScore ?? 70)));
+
+    let correctCount = 0;
+    quiz.forEach((q, idx) => {
+      if (answers[idx] === Number(q.correctIndex)) correctCount += 1;
+    });
+
+    const totalQuestions = quiz.length;
+    const scorePct = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 100;
+    const passed = scorePct >= passingScore;
+    const certificateId = passed ? `CERT-${Math.floor(100000 + Math.random() * 900000)}` : '';
+    const learnerName = String(req.body?.learnerName || req.employee?.name || req.company!.contactName).trim();
+    const learnerEmail = String(req.employee?.email || req.company!.email).trim().toLowerCase();
+
+    const attempt = await tenantStore.createRecord(req.company!.id, 'training_attempt', {
+      courseId,
+      courseTitle: String(d.title || 'Training Course'),
+      category: String(d.category || 'Brand Voice'),
+      learnerName,
+      learnerEmail,
+      correctCount,
+      totalQuestions,
+      scorePct,
+      passingScore,
+      passed,
+      certificateId,
+      completedAt: new Date().toISOString()
+    });
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: learnerEmail,
+      action: passed ? 'BRAND_TRAINING_CERTIFIED' : 'BRAND_TRAINING_ATTEMPTED',
+      target: String(d.title || courseId),
+      details: { learnerName, scorePct, passed, certificateId },
+      ipAddress: getClientIp(req)
+    });
+
+    res.status(201).json({
+      success: true,
+      attempt,
+      scorePct,
+      correctCount,
+      totalQuestions,
+      passed,
+      certificateId,
+      message: passed
+        ? `Congratulations! You passed with ${scorePct}% and earned certificate ${certificateId}.`
+        : `You scored ${scorePct}% (${passingScore}% required to pass). Review the lesson and try again.`
+    });
+  } catch (err) {
+    console.error('[TrainingQuiz] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to grade training quiz.' });
+  }
+});
+
+app.post('/api/tenant/training/seed-starter', requireAuth, requirePermission('Manage marketers', 'Manage settings'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const companyName = req.company!.companyName;
+    const existing = await tenantStore.listRecords(req.company!.id, 'training_course');
+    const existingTitles = new Set(existing.map((c) => String(c.data.title || '').toLowerCase()));
+
+    const starters = [
+      {
+        title: `${companyName} Brand Voice & Customer Promise`,
+        category: 'Brand Identity & Voice',
+        level: 'Beginner',
+        durationMins: 20,
+        passingScore: 70,
+        status: 'Published',
+        summary: 'Master our brand positioning, tone of voice, and approved customer messaging standards.',
+        content: `Welcome to ${companyName}!\n\n1. Brand Positioning:\nAlways present ${companyName} as a reliable, solution-first partner. Lead every conversation with the customer's measurable outcome.\n\n2. Tone of Voice:\nBe confident, clear, respectful, and transparent. Never exaggerate delivery timelines or make unapproved discount promises.\n\n3. Field & Digital Etiquette:\nAlways wear or present your verified Pryce QR Digital ID during field visits and respond to WhatsApp/web enquiries promptly.`,
+        assignedMarketers: [],
+        quiz: [
+          {
+            id: 'q1',
+            question: `What should marketers lead with when pitching ${companyName}?`,
+            options: ['Unapproved discounts', 'The customer’s measurable outcome and value', 'Competitor gossip', 'Technical jargon'],
+            correctIndex: 1
+          },
+          {
+            id: 'q2',
+            question: 'What should a field marketer present to build trust during in-person visits?',
+            options: ['A handwritten note', 'Their verified Pryce QR Digital ID', 'No identification', 'Personal bank account'],
+            correctIndex: 1
+          }
+        ]
+      },
+      {
+        title: 'Product Knowledge & Objection Handling Playbook',
+        category: 'Product Knowledge',
+        level: 'Intermediate',
+        durationMins: 30,
+        passingScore: 70,
+        status: 'Published',
+        summary: 'Learn core product benefits, pricing clarity, and how to turn common buyer objections into closed deals.',
+        content: `Handling Buyer Objections:\n\n1. "Your price is too high":\nReframe price around ROI, warranty/support, and total cost of ownership.\n\n2. "I need to think about it":\nIdentify the exact hesitation (budget, timing, or decision-maker) and schedule a concrete follow-up date in the CRM.\n\n3. Always log every prospect interaction inside Pryce CRM immediately after the call or visit.`,
+        assignedMarketers: [],
+        quiz: [
+          {
+            id: 'q1',
+            question: 'When a prospect says "I need to think about it", what is the best next step?',
+            options: ['End the conversation permanently', 'Uncover the specific hesitation and schedule a CRM follow-up date', 'Offer a 50% unapproved discount', 'Ignore the lead'],
+            correctIndex: 1
+          },
+          {
+            id: 'q2',
+            question: 'Where must all prospect notes and next follow-ups be logged?',
+            options: ['Only on paper', 'Inside the Pryce CRM Pipeline', 'In a personal chat', 'Nowhere'],
+            correctIndex: 1
+          }
+        ]
+      },
+      {
+        title: 'CRM Pipeline, Commissions & KYM Compliance',
+        category: 'CRM & ERP Tools',
+        level: 'Beginner',
+        durationMins: 15,
+        passingScore: 70,
+        status: 'Published',
+        summary: 'Understand lead stages, how commissions are accrued on Closed Won deals, and KYM compliance.',
+        content: `CRM & Commission Guidelines:\n\n1. Pipeline Discipline:\nMove leads accurately from New → Contacted → Qualified → Proposal → Negotiation → Closed Won.\n\n2. Commission Payouts:\nCommissions are automatically calculated when deals are verified as Closed Won and settled directly to your KYM-verified bank account.\n\n3. KYM Compliance:\nKeep your Government ID, Proof of Address, and bank details up to date in My KYM & Verification.`,
+        assignedMarketers: [],
+        quiz: [
+          {
+            id: 'q1',
+            question: 'When is a marketer’s commission automatically accrued?',
+            options: ['When a lead is first entered', 'When the CRM deal is marked Closed Won', 'Before contacting the prospect', 'Never'],
+            correctIndex: 1
+          },
+          {
+            id: 'q2',
+            question: 'Where do marketers update their KYM documents and bank payout details?',
+            options: ['My KYM & Verification in the sidebar', 'Public homepage', 'Social media comments', 'External spreadsheet'],
+            correctIndex: 0
+          }
+        ]
+      }
+    ];
+
+    let created = 0;
+    for (const s of starters) {
+      if (!existingTitles.has(s.title.toLowerCase())) {
+        await tenantStore.createRecord(req.company!.id, 'training_course', s);
+        created += 1;
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      created,
+      message: created > 0 ? `Added ${created} starter brand training course(s)!` : 'Starter courses are already present.'
+    });
+  } catch (err) {
+    console.error('[SeedTraining] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to seed starter training courses.' });
   }
 });
 
