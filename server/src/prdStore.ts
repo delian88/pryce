@@ -427,22 +427,26 @@ export class PrdStore {
 
   async bootstrapDefaults(): Promise<void> {
     if (!isPostgresActive()) return;
-    const pool = getPool()!;
-    for (const p of PARTNER_DEFINITIONS) {
-      await pool.query(
-        `INSERT INTO partner_integrations (partner_id, display_name, category, mode, config, health_status)
-         VALUES ($1, $2, $3, 'test', $4, 'unconfigured')
-         ON CONFLICT (partner_id) DO NOTHING`,
-        [p.partnerId, p.displayName, p.category, JSON.stringify({ testBaseUrl: p.defaultTestUrl, liveBaseUrl: p.defaultLiveUrl })]
-      );
-    }
-    for (const m of DEFAULT_MEDIA_INVENTORY) {
-      await pool.query(
-        `INSERT INTO media_inventory (id, media_type, title, state, city, lga, format, rate_kobo, estimated_reach, cpm_kobo, availability, arcon_required, lasaa_required, photo_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'available',$11,$12,$13)
-         ON CONFLICT (id) DO NOTHING`,
-        [m.id, m.mediaType, m.title, m.state, m.city, m.lga, m.format, m.rateKobo, m.estimatedReach, m.cpmKobo, m.arconRequired, m.lasaaRequired, m.photoUrl]
-      );
+    try {
+      const pool = getPool()!;
+      for (const p of PARTNER_DEFINITIONS) {
+        await pool.query(
+          `INSERT INTO partner_integrations (partner_id, display_name, category, mode, config, health_status)
+           VALUES ($1, $2, $3, 'test', $4, 'unconfigured')
+           ON CONFLICT (partner_id) DO NOTHING`,
+          [p.partnerId, p.displayName, p.category, JSON.stringify({ testBaseUrl: p.defaultTestUrl, liveBaseUrl: p.defaultLiveUrl })]
+        );
+      }
+      for (const m of DEFAULT_MEDIA_INVENTORY) {
+        await pool.query(
+          `INSERT INTO media_inventory (id, media_type, title, state, city, lga, format, rate_kobo, estimated_reach, cpm_kobo, availability, arcon_required, lasaa_required, photo_url)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'available',$11,$12,$13)
+           ON CONFLICT (id) DO NOTHING`,
+          [m.id, m.mediaType, m.title, m.state, m.city, m.lga, m.format, m.rateKobo, m.estimatedReach, m.cpmKobo, m.arconRequired, m.lasaaRequired, m.photoUrl]
+        );
+      }
+    } catch (err) {
+      console.error('[PrdStore] bootstrapDefaults warning:', err);
     }
   }
 

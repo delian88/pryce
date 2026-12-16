@@ -606,12 +606,14 @@ export async function initDatabase(): Promise<boolean> {
     log.info(`Connected in ${Date.now() - started}ms as ${rows[0].current_user} to ${rows[0].current_database}`);
     log.debug(`Server version: ${rows[0].version}`);
 
-    // Load schema.sql if present, otherwise use inline SQL
+    // Apply schema.sql if present, then also run idempotent MIGRATION_SQL so new tables always apply
     const schemaPath = path.resolve(__dirname, '../sql/schema.sql');
     const useFile = fs.existsSync(schemaPath);
-    const sql = useFile ? fs.readFileSync(schemaPath, 'utf-8') : MIGRATION_SQL;
     const schemaStart = Date.now();
-    await pool.query(sql);
+    if (useFile) {
+      await pool.query(fs.readFileSync(schemaPath, 'utf-8'));
+    }
+    await pool.query(MIGRATION_SQL);
     const tables = await pool.query(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name"
     );

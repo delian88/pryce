@@ -3365,25 +3365,11 @@ app.get('/api/submissions', async (_req: Request, res: Response) => {
 });
 
 // ---------------------------------------------------------------------------
-// PRD v1.0 Modules: Health (OPS-7), Pryce Advisor (ADV-1..7), Prepaid Ad Wallet
+// PRD v1.0 Modules: Pryce Advisor (ADV-1..7), Prepaid Ad Wallet
 // & Double-Entry Kobo Ledger (MON-1..8), KYB/Consent (ACC-2, ACC-5), Phase 2
 // Media Configurator (MED-1..7, OPS-2), Pryce Reach (RCH-1..4), Pryce Loyalty
 // (LOY-1..6), Restricted-Category Queue (ADM-4) & Partner Gateway (ADM-1)
 // ---------------------------------------------------------------------------
-
-app.get('/api/health', async (_req: Request, res: Response) => {
-  const shotora = getPublicShotoraConfig();
-  const partners = await prdStore.listPartnerIntegrations().catch(() => []);
-  res.json({
-    ok: true,
-    timestamp: new Date().toISOString(),
-    timezone: 'Africa/Lagos',
-    storage: isPostgresActive() ? 'postgresql' : 'json',
-    smtpConfigured: isSmtpConfigured(),
-    shotora: { mode: shotora.mode, configured: shotora.activeConfigured },
-    partners: partners.map((p: any) => ({ id: p.partnerId, mode: p.mode, health: p.healthStatus }))
-  });
-});
 
 // Pryce Advisor (Public free consultation + Authenticated workspace + Expert Review Desk)
 app.post('/api/public/advisor', rateLimit('advisor', 10, 24 * 60 * 60 * 1000), async (req: Request, res: Response) => {
