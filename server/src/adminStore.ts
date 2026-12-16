@@ -176,7 +176,7 @@ export const DEFAULT_PACKAGES: Omit<PackageRecord, 'updatedAt'>[] = [
     features: [
       '12 Branded Social Posts / Month + AI Content Studio',
       'ShotoraAI WhatsApp & Web Chat Lead Capture',
-      'Prepaid Ad Wallet (Meta Ads at cost) + Pryce CRM',
+      'Ad Wallet (Meta Ads at cost) + Pryce CRM',
       '1,000 Email & DND-Filtered SMS Allowance'
     ],
     isActive: true,
@@ -195,7 +195,7 @@ export const DEFAULT_PACKAGES: Omit<PackageRecord, 'updatedAt'>[] = [
     annualPrice: 1530000,
     currency: 'NGN',
     features: [
-      'Meta + Google Ads Management (Prepaid Ad Wallet)',
+      'Meta + Google Ads Management (Ad Wallet)',
       '20 Social Posts + Conversion Landing Page + SEO Basics',
       'ShotoraAI WhatsApp Qualification + 5,000 Email/SMS Credits',
       '3-Month Minimum · 5% Quarterly / 15% Annual Discount'

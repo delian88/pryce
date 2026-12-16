@@ -75,7 +75,7 @@ export const AdWalletHub: React.FC = () => {
   if (loading) {
     return (
       <div className="py-14 flex items-center justify-center text-slate-500 text-sm gap-2">
-        <Loader2 className="w-5 h-5 animate-spin text-[#2563eb]" /> Loading Prepaid Ad Wallet...
+        <Loader2 className="w-5 h-5 animate-spin text-[#2563eb]" /> Loading Ad Wallet...
       </div>
     );
   }
@@ -86,9 +86,9 @@ export const AdWalletHub: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-bold uppercase">
-              <Wallet className="w-3.5 h-3.5 text-emerald-300" /> Integer-Kobo Double-Entry Ledger
+              <Wallet className="w-3.5 h-3.5 text-emerald-300" /> Ad Wallet
             </div>
-            <h3 className="text-xl font-bold text-white mt-2">Prepaid Ad Wallet &amp; Budget Holds</h3>
+            <h3 className="text-xl font-bold text-white mt-2">Budget Holds &amp; Ad Spend</h3>
             <p className="text-xs text-blue-100 mt-1 max-w-xl">
               Ad spend is passed through at cost and never exceeds your funded balance. Campaigns place a hold before going live and pause automatically when the hold is exhausted.
             </p>
@@ -171,7 +171,7 @@ export const AdWalletHub: React.FC = () => {
           </div>
           <label className="flex items-center gap-2 text-xs text-slate-600">
             <input type="checkbox" checked={includeVat} onChange={(e) => setIncludeVat(e.target.checked)} className="accent-[#2563eb]" />
-            Apply 7.5% Nigerian VAT (half-up kobo rounding)
+            Apply 7.5% Nigerian VAT
           </label>
           <button
             type="submit"
@@ -183,7 +183,7 @@ export const AdWalletHub: React.FC = () => {
         </form>
 
         <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <h4 className="text-sm font-bold text-slate-900">Double-Entry Wallet Ledger</h4>
+          <h4 className="text-sm font-bold text-slate-900">Wallet Transaction History</h4>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -199,7 +199,7 @@ export const AdWalletHub: React.FC = () => {
                 {(wallet?.ledger || []).length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-400">
-                      No wallet entries yet. Fund your Prepaid Ad Wallet to launch paid campaigns.
+                      No wallet entries yet. Fund your Ad Wallet to launch paid campaigns.
                     </td>
                   </tr>
                 ) : (

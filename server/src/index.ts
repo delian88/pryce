@@ -3488,7 +3488,7 @@ app.post('/api/tenant/wallet/entry', requireAuth, requirePermission('Manage bill
       success: true,
       duplicate: result.duplicate,
       wallet,
-      message: result.duplicate ? 'Duplicate idempotency key ignored.' : `Wallet ${entryType} recorded in integer-kobo ledger.`
+      message: result.duplicate ? 'Duplicate request ignored.' : `Wallet ${entryType} recorded in your Ad Wallet.`
     });
   } catch (err: any) {
     res.status(400).json({ success: false, message: err.message || 'Wallet transaction failed.' });

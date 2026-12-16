@@ -30,8 +30,8 @@ const DOCS: Record<string, { title: string; version: string; sections: Array<{ h
         body: 'Pryce Digital bundles (Spark, Boost, Surge, Command) and Mother Subscriptions (Growth, Scale, Enterprise) are billed in Nigerian Naira (NGN) with 7.5% VAT calculated per invoice line and rounded half-up to the kobo. Boost and higher tiers carry a 3-month minimum commitment, with 5% quarterly and 15% annual discounts.'
       },
       {
-        heading: '2. Prepaid Ad Wallet & Paid Media',
-        body: 'Paid media spend is funded strictly from your Prepaid Ad Wallet, passed through at cost, and never exceeds your funded balance. A 15% management fee applies above your bundle ad spend cap. Business KYB (CAC) verification is required before paid media goes live.'
+        heading: '2. Ad Wallet & Paid Media',
+        body: 'Paid media spend is funded strictly from your Ad Wallet, passed through at cost, and never exceeds your funded balance. A 15% management fee applies above your bundle ad spend cap. Business KYB (CAC) verification is required before paid media goes live.'
       },
       {
         heading: '3. Advertising Compliance (ARCON & NAFDAC)',
@@ -48,8 +48,8 @@ const DOCS: Record<string, { title: string; version: string; sections: Array<{ h
         body: 'Clients may cancel anytime; the subscription runs to the end of the paid period. Inside the 3-month minimum on Boost+, remaining minimum months are due. At period end, campaigns stop, ShotoraAI agents and numbers are released after a 30-day grace period, and workspace data remains exportable for 30 days.'
       },
       {
-        heading: '2. Prepaid Ad Wallet Refunds (BIL-9)',
-        body: 'Unspent Prepaid Ad Wallet balances (minus active open campaign holds) are refunded to the verified source bank account within 10 working days on request or account closure.'
+        heading: '2. Ad Wallet Refunds (BIL-9)',
+        body: 'Unspent Ad Wallet balances (minus active open campaign holds) are refunded to the verified source bank account within 10 working days on request or account closure.'
       },
       {
         heading: '3. Phase 2 Outdoor & Broadcast Deposits (BIL-10)',

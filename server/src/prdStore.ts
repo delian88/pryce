@@ -295,7 +295,7 @@ export function buildAdvisorRecommendation(intake: AdvisorIntake) {
       deliverables: [
         `Provision ${intake.businessName || 'your brand'} ShotoraAI WhatsApp & Web Chat agent`,
         `Launch conversion landing page targeting ${intake.targetAudience || 'core buyers'} in ${intake.locations || 'Lagos & Abuja'}`,
-        'Set up Meta & Google Ads funded from Prepaid Ad Wallet with daily cap protection',
+        'Set up Meta & Google Ads funded from your Ad Wallet with daily cap protection',
         'Publish 12 branded social posts + 2 high-converting e-flyers'
       ]
     },

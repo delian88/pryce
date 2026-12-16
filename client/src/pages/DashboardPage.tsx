@@ -124,7 +124,7 @@ const MARKETING_SUBMENU: { id: string; label: string; to: string }[] = [
 
 const TENANT_ITEMS: { id: string; label: string; description: string; icon: React.ReactNode }[] = [
   { id: 'advisor', label: 'Pryce Advisor', description: 'AI marketing consultation, 90-day roadmap, cost split & expert review desk', icon: <TrendingUp className="w-4 h-4 shrink-0" /> },
-  { id: 'ad-wallet', label: 'Prepaid Ad Wallet', description: 'Integer-kobo double-entry ad wallet, Uverus virtual account & campaign holds', icon: <Wallet className="w-4 h-4 shrink-0" /> },
+  { id: 'ad-wallet', label: 'Ad Wallet', description: 'Manage ad funds, Uverus virtual account & campaign budget holds', icon: <Wallet className="w-4 h-4 shrink-0" /> },
   { id: 'media-outdoor', label: 'Outdoor & Broadcast', description: 'Phase 2 Billboards, LED, Radio, TV & Transit configurator with 48h holds', icon: <Globe className="w-4 h-4 shrink-0" /> },
   { id: 'reach-loyalty', label: 'Reach & Loyalty', description: 'Pryce Reach B2B outreach sequences & white-label Loyalty token ledger', icon: <Megaphone className="w-4 h-4 shrink-0" /> },
   { id: 'kyb-compliance', label: 'KYB & Compliance', description: 'CAC KYB verification, NDPA consent / opt-outs & ARCON/NAFDAC reviews', icon: <ShieldCheck className="w-4 h-4 shrink-0" /> },
