@@ -143,6 +143,7 @@ export const DashboardPage: React.FC = () => {
   const goToView = (id: NavView) => navigate(getSectionPath(id));
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [marketingMenuOpen, setMarketingMenuOpen] = useState(true);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(true);
@@ -174,6 +175,11 @@ export const DashboardPage: React.FC = () => {
       : `${currentMeta.label} | `;
     document.title = company ? `${sectionPrefix}${company.companyName} | Pryce Workspace` : 'Workspace | Pryce';
   }, [company, activeView, tenantItem]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!loading && !company) {
@@ -371,10 +377,23 @@ export const DashboardPage: React.FC = () => {
   const activeLocked = !isUnlocked(activeView);
 
   const modulesPct = Math.round((access.unlockedModules.length / 6) * 100);
+  const totalTrialMs = 7 * 24 * 60 * 60 * 1000;
+  const trialEndMs = Date.parse(access.trialEndsAt);
+  const msRemaining = Number.isFinite(trialEndMs) ? Math.max(0, trialEndMs - nowMs) : 0;
+  const remDays = Math.floor(msRemaining / (24 * 60 * 60 * 1000));
+  const remHours = Math.floor((msRemaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+  const remMins = Math.floor((msRemaining % (60 * 60 * 1000)) / (60 * 1000));
+  const remSecs = Math.floor((msRemaining % (60 * 1000)) / 1000);
+  const liveTrialLabel =
+    msRemaining <= 0
+      ? 'Ended'
+      : remDays > 0
+      ? `${remDays}d ${remHours}h ${remMins}m`
+      : `${remHours}h ${remMins}m ${remSecs}s`;
   const trialPct =
     access.effectiveStatus === 'active'
       ? 100
-      : Math.min(100, Math.round((access.trialDaysRemaining / 7) * 100));
+      : Math.max(0, Math.min(100, (msRemaining / totalTrialMs) * 100));
 
   const marketerNames = company.workspace.marketers.map((m) => m.name);
   const subscriptionLabel =
@@ -712,20 +731,30 @@ export const DashboardPage: React.FC = () => {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-white font-semibold">
             <span>{access.effectiveStatus === 'active' ? 'Plan Status' : '7-Day Trial'}</span>
-            <span>
+            <span className="font-mono text-[11px]">
               {access.effectiveStatus === 'active'
                 ? (company.subscriptionTier || 'Scale').toUpperCase()
-                : `${access.trialDaysRemaining}d left`}
+                : liveTrialLabel}
             </span>
           </div>
           <div className="w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
             <motion.div
               initial={{ width: 0 }}
               animate={{ width: `${trialPct}%` }}
-              transition={{ duration: 0.9, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-              className="h-full bg-gradient-to-r from-cyan-300 to-sky-200 rounded-full"
+              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              className={`h-full rounded-full ${
+                trialPct <= 20 && access.effectiveStatus !== 'active'
+                  ? 'bg-amber-300'
+                  : 'bg-gradient-to-r from-cyan-300 to-sky-200'
+              }`}
             />
           </div>
+          {access.effectiveStatus !== 'active' && (
+            <div className="text-[10px] text-blue-100/80 flex items-center justify-between">
+              <span>{msRemaining > 0 ? `${Math.round(trialPct)}% remaining` : 'Trial expired'}</span>
+              {Number.isFinite(trialEndMs) && <span>Ends {new Date(trialEndMs).toLocaleDateString()}</span>}
+            </div>
+          )}
         </div>
 
         <div className="pt-1 flex items-center justify-between">
