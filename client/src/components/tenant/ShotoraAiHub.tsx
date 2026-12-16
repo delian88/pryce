@@ -19,7 +19,8 @@ import {
   Trash2,
   UserCheck,
   Users,
-  Webhook
+  Webhook,
+  X
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useSiteConfig } from '../../context/SiteConfigContext';
@@ -176,10 +177,11 @@ export const ShotoraAiHub: React.FC<Props> = ({
   const [loadingUsage, setLoadingUsage] = useState(false);
   const [events, setEvents] = useState<TenantRecordRow[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
+  const [showConfigModal, setShowConfigModal] = useState(false);
 
   useEffect(() => {
     if (openConfigTrigger > 0) {
-      setActiveTab('keys');
+      setShowConfigModal(true);
     }
   }, [openConfigTrigger]);
 
@@ -1461,6 +1463,306 @@ export const ShotoraAiHub: React.FC<Props> = ({
             </div>
           )}
         </>
+      )}
+
+      {/* Configure ShotoraAI Modal (triggered by Configure ShotoraAI button) */}
+      {showConfigModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="bg-gradient-to-r from-[#1e2756] via-[#253b80] to-[#2563eb] px-6 py-4 text-white flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="font-bold text-base sm:text-lg text-white">Configure ShotoraAI</h3>
+                <p className="text-xs text-blue-100 mt-0.5">
+                  Switch between Test and Live mode, enter Partner API keys, and update omnichannel lines.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowConfigModal(false)}
+                className="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSavingKeys(true);
+                try {
+                  const payload: Record<string, string> = {
+                    mode: formMode,
+                    testBaseUrl: testBaseUrl.trim(),
+                    liveBaseUrl: liveBaseUrl.trim()
+                  };
+                  if (testApiKey.trim()) payload.testApiKey = testApiKey.trim();
+                  if (testWebhookSecret.trim()) payload.testWebhookSecret = testWebhookSecret.trim();
+                  if (liveApiKey.trim()) payload.liveApiKey = liveApiKey.trim();
+                  if (liveWebhookSecret.trim()) payload.liveWebhookSecret = liveWebhookSecret.trim();
+
+                  const res = await shotoraApi<any>('/shotora/config', {
+                    method: 'PUT',
+                    body: payload
+                  });
+                  setConfig(res.config);
+                  setTestApiKey('');
+                  setTestWebhookSecret('');
+                  setLiveApiKey('');
+                  setLiveWebhookSecret('');
+
+                  if (onUpdateChannels) {
+                    await onUpdateChannels(channelForm);
+                  }
+                  toast.success(res.message || `ShotoraAI saved (${formMode.toUpperCase()} mode).`);
+                  setShowConfigModal(false);
+                  loadConfig();
+                } catch (err: any) {
+                  toast.error(err.message || 'Failed to save ShotoraAI configuration.');
+                } finally {
+                  setSavingKeys(false);
+                }
+              }}
+              className="p-6 overflow-y-auto space-y-5"
+            >
+              {/* Environment Mode Switch */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold text-slate-800">Active Environment Mode</div>
+                  <div className="text-[11px] text-slate-500">
+                    Choose Test for sandbox keys or Live for production traffic.
+                  </div>
+                </div>
+                <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setFormMode('test')}
+                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      formMode === 'test' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    Test Mode
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormMode('live')}
+                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      formMode === 'live' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    Live Mode
+                  </button>
+                </div>
+              </div>
+
+              {/* API Keys Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Test Keys */}
+                <div className={`p-4 rounded-2xl border-2 space-y-3 ${formMode === 'test' ? 'border-amber-400 bg-amber-50/30' : 'border-slate-200 bg-white'}`}>
+                  <div className="flex items-center justify-between">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">
+                      Test Mode Keys
+                    </span>
+                    {config?.testKeySet && (
+                      <span className="text-[10px] font-mono text-emerald-700 font-bold">Saved</span>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Test API Base URL</label>
+                    <input
+                      type="url"
+                      value={testBaseUrl}
+                      onChange={(e) => setTestBaseUrl(e.target.value)}
+                      placeholder="https://api.shotoraai.com"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Test Secret Key</label>
+                    <div className="relative">
+                      <input
+                        type={showSecrets.mTestKey ? 'text' : 'password'}
+                        value={testApiKey}
+                        onChange={(e) => setTestApiKey(e.target.value)}
+                        placeholder={config?.testKeySet ? config.testKeyMasked : 'sk_test_...'}
+                        className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSecrets((p) => ({ ...p, mTestKey: !p.mTestKey }))}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showSecrets.mTestKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Test Webhook Secret</label>
+                    <div className="relative">
+                      <input
+                        type={showSecrets.mTestWh ? 'text' : 'password'}
+                        value={testWebhookSecret}
+                        onChange={(e) => setTestWebhookSecret(e.target.value)}
+                        placeholder={config?.testWebhookSet ? '•••••••• (saved)' : 'whsec_...'}
+                        className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSecrets((p) => ({ ...p, mTestWh: !p.mTestWh }))}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showSecrets.mTestWh ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Keys */}
+                <div className={`p-4 rounded-2xl border-2 space-y-3 ${formMode === 'live' ? 'border-emerald-500 bg-emerald-50/30' : 'border-slate-200 bg-white'}`}>
+                  <div className="flex items-center justify-between">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
+                      Live Mode Keys
+                    </span>
+                    {config?.liveKeySet && (
+                      <span className="text-[10px] font-mono text-emerald-700 font-bold">Saved</span>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Live API Base URL</label>
+                    <input
+                      type="url"
+                      value={liveBaseUrl}
+                      onChange={(e) => setLiveBaseUrl(e.target.value)}
+                      placeholder="https://api.shotoraai.com"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Live Secret Key (sk_live_…)</label>
+                    <div className="relative">
+                      <input
+                        type={showSecrets.mLiveKey ? 'text' : 'password'}
+                        value={liveApiKey}
+                        onChange={(e) => setLiveApiKey(e.target.value)}
+                        placeholder={config?.liveKeySet ? config.liveKeyMasked : 'sk_live_...'}
+                        className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSecrets((p) => ({ ...p, mLiveKey: !p.mLiveKey }))}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showSecrets.mLiveKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Live Webhook Secret</label>
+                    <div className="relative">
+                      <input
+                        type={showSecrets.mLiveWh ? 'text' : 'password'}
+                        value={liveWebhookSecret}
+                        onChange={(e) => setLiveWebhookSecret(e.target.value)}
+                        placeholder={config?.liveWebhookSet ? '•••••••• (saved)' : 'whsec_...'}
+                        className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSecrets((p) => ({ ...p, mLiveWh: !p.mLiveWh }))}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showSecrets.mLiveWh ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Omnichannel Lines */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="text-xs font-bold text-slate-800">Assigned Omnichannel Lines</div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Phone Number</label>
+                    <input
+                      type="text"
+                      value={channelForm.phoneNumber}
+                      onChange={(e) => setChannelForm((p) => ({ ...p, phoneNumber: e.target.value }))}
+                      placeholder="+234 ..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">WhatsApp Business Line</label>
+                    <input
+                      type="text"
+                      value={channelForm.whatsappLine}
+                      onChange={(e) => setChannelForm((p) => ({ ...p, whatsappLine: e.target.value }))}
+                      placeholder="+234 ..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Web Chat Status</label>
+                    <select
+                      value={channelForm.webChatStatus}
+                      onChange={(e) => setChannelForm((p) => ({ ...p, webChatStatus: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Paused">Paused</option>
+                      <option value="Pending Setup">Pending Setup</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Webhook URL */}
+              <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold text-slate-700">Webhook URL (§6)</div>
+                  <div className="text-[11px] font-mono text-[#2563eb] truncate">{webhookUrl}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyText(webhookUrl, 'Webhook URL')}
+                  className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-[11px] font-bold text-[#2563eb] hover:bg-blue-50"
+                >
+                  <Copy className="w-3 h-3" /> Copy
+                </button>
+              </div>
+
+              {/* Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={testConnection}
+                  disabled={testingConn}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
+                >
+                  {testingConn ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PlugZap className="w-3.5 h-3.5" />}
+                  Test Connection
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowConfigModal(false)}
+                    className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingKeys}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
+                  >
+                    {savingKeys ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                    Save ({formMode.toUpperCase()} Mode)
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
