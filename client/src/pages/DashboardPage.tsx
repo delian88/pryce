@@ -1769,7 +1769,7 @@ export const DashboardPage: React.FC = () => {
                 {createTarget === 'shotora-ai' && (
                   <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-3 text-center">
                     <p className="text-xs font-semibold text-slate-700">
-                      Configure ShotoraAI Partner API keys, switch between <strong>Test</strong> and <strong>Live</strong> mode, provision your vendor, and manage omnichannel lines in the full ShotoraAI hub.
+                      Manage your ShotoraAI Phone, WhatsApp, and Web Chat lines, activate your vendor profile, sync support agents, and test live AI chat in the ShotoraAI hub.
                     </p>
                     <button
                       type="button"
@@ -1780,7 +1780,7 @@ export const DashboardPage: React.FC = () => {
                       }}
                       className="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm"
                     >
-                      Open Configure ShotoraAI
+                      Open ShotoraAI Channels
                     </button>
                   </div>
                 )}

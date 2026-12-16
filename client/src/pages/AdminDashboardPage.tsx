@@ -22,9 +22,11 @@ import {
   Database,
   DollarSign,
   Clock,
-  Lock
+  Lock,
+  Bot
 } from 'lucide-react';
 import { AnimatedLogo } from '../components/AnimatedLogo';
+import { AdminShotoraPanel } from '../components/admin/AdminShotoraPanel';
 import { ADMIN_TOKEN_KEY } from './AdminLoginPage';
 import {
   useSiteConfig,
@@ -42,6 +44,7 @@ type AdminTab =
   | 'packages'
   | 'payments'
   | 'site-content'
+  | 'shotora-ai'
   | 'logins'
   | 'audit-logs';
 
@@ -101,6 +104,7 @@ const ADMIN_NAV: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
   { id: 'packages', label: 'Packages & Pricing', icon: <Layers className="w-4 h-4 shrink-0" /> },
   { id: 'payments', label: 'Payments & Billing', icon: <CreditCard className="w-4 h-4 shrink-0" /> },
   { id: 'site-content', label: 'Site Contents & Logo', icon: <Palette className="w-4 h-4 shrink-0" /> },
+  { id: 'shotora-ai', label: 'Shotora AI API', icon: <Bot className="w-4 h-4 shrink-0" /> },
   { id: 'logins', label: 'User Logins', icon: <KeyRound className="w-4 h-4 shrink-0" /> },
   { id: 'audit-logs', label: 'Audit Logs', icon: <FileText className="w-4 h-4 shrink-0" /> }
 ];
@@ -1234,6 +1238,9 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </form>
           )}
+
+          {/* TAB: SHOTORA AI PARTNER API */}
+          {activeTab === 'shotora-ai' && <AdminShotoraPanel />}
 
           {/* TAB 7: USER LOGINS */}
           {activeTab === 'logins' && (

@@ -2337,27 +2337,24 @@ async function getCompanyShotoraVendor(companyId: string, mode?: 'test' | 'live'
   return records[0] || null;
 }
 
-app.get('/api/tenant/shotora/config', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+// Super Admin ONLY: Shotora AI Partner API Keys, Live/Test Mode & Partner-wide Usage
+app.get('/api/admin/shotora/config', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const cfg = getPublicShotoraConfig();
-    const vendorRec = await getCompanyShotoraVendor(req.company!.id, cfg.mode);
     const host = req.get('host') || 'gopryce.com';
     const proto = req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0] : req.protocol || 'https';
     res.json({
       success: true,
       config: cfg,
-      webhookUrl: `${proto}://${host}/api/webhooks/shotora`,
-      defaultVendorRef: makeShotoraVendorRef(req.company!.id),
-      vendor: vendorRec ? { id: vendorRec.id, ...vendorRec.data } : null,
-      channels: req.company!.workspace.shotoraChannels
+      webhookUrl: `${proto}://${host}/api/webhooks/shotora`
     });
   } catch (err) {
-    console.error('[Shotora] GET config error:', err);
-    res.status(500).json({ success: false, message: 'Unable to load Shotora AI configuration.' });
+    console.error('[AdminShotora] GET config error:', err);
+    res.status(500).json({ success: false, message: 'Unable to load Shotora AI Partner configuration.' });
   }
 });
 
-app.put('/api/tenant/shotora/config', requireAuth, requirePermission('Manage settings', 'Handle enquiries'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+app.put('/api/admin/shotora/config', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const {
       mode,
@@ -2380,8 +2377,8 @@ app.put('/api/tenant/shotora/config', requireAuth, requirePermission('Manage set
     });
 
     await adminStore.logAudit({
-      actorType: 'company',
-      actorEmail: req.employee?.email || req.company!.email,
+      actorType: 'admin',
+      actorEmail: req.admin!.email,
       action: 'SHOTORA_CONFIG_UPDATED',
       target: `Shotora AI (${saved.mode.toUpperCase()} mode)`,
       details: {
@@ -2397,15 +2394,15 @@ app.put('/api/tenant/shotora/config', requireAuth, requirePermission('Manage set
     res.json({
       success: true,
       config: getPublicShotoraConfig(),
-      message: `Shotora AI settings saved (${saved.mode.toUpperCase()} mode active).`
+      message: `Shotora AI Partner settings saved (${saved.mode.toUpperCase()} mode active).`
     });
   } catch (err) {
-    console.error('[Shotora] PUT config error:', err);
-    res.status(500).json({ success: false, message: 'Unable to save Shotora AI configuration.' });
+    console.error('[AdminShotora] PUT config error:', err);
+    res.status(500).json({ success: false, message: 'Unable to save Shotora AI Partner configuration.' });
   }
 });
 
-app.post('/api/tenant/shotora/test-connection', requireAuth, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+app.post('/api/admin/shotora/test-connection', requireAdmin, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
   const active = getActiveShotoraCreds();
   const result = await shotoraRequest<{ data?: unknown[]; nextCursor?: string }>('/v1/partner/vendors?limit=1');
   if (!result.ok) {
@@ -2423,6 +2420,56 @@ app.post('/api/tenant/shotora/test-connection', requireAuth, async (_req: Authen
     status: result.status,
     vendorCount: Array.isArray(result.data?.data) ? result.data.data.length : 0,
     message: `Connected to Shotora AI (${active.mode.toUpperCase()} mode) at ${active.baseUrl}.`
+  });
+});
+
+app.get('/api/admin/shotora/usage', requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const active = getActiveShotoraCreds();
+  const month = typeof req.query.month === 'string' && /^\d{4}-\d{2}$/.test(req.query.month) ? req.query.month : '';
+  const result = await shotoraRequest(`/v1/partner/usage${month ? `?month=${encodeURIComponent(month)}` : ''}`);
+  if (!result.ok) {
+    res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
+      success: false,
+      mode: active.mode,
+      message: result.data?.message || `Unable to fetch Shotora AI usage (HTTP ${result.status}).`
+    });
+    return;
+  }
+  res.json({ success: true, mode: active.mode, usage: result.data });
+});
+
+// Tenant / Vendor Shotora AI endpoints (never expose partner keys or allow key mutation)
+app.get('/api/tenant/shotora/config', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const cfg = getPublicShotoraConfig();
+    const vendorRec = await getCompanyShotoraVendor(req.company!.id, cfg.mode);
+    res.json({
+      success: true,
+      config: {
+        mode: cfg.mode,
+        activeConfigured: cfg.activeConfigured
+      },
+      defaultVendorRef: makeShotoraVendorRef(req.company!.id),
+      vendor: vendorRec ? { id: vendorRec.id, ...vendorRec.data } : null,
+      channels: req.company!.workspace.shotoraChannels
+    });
+  } catch (err) {
+    console.error('[Shotora] GET config error:', err);
+    res.status(500).json({ success: false, message: 'Unable to load Shotora AI status.' });
+  }
+});
+
+app.put('/api/tenant/shotora/config', requireAuth, (_req: AuthenticatedRequest, res: Response): void => {
+  res.status(403).json({
+    success: false,
+    message: 'Only Super Admin can configure Shotora AI Partner API keys and Live/Test mode.'
+  });
+});
+
+app.post('/api/tenant/shotora/test-connection', requireAuth, (_req: AuthenticatedRequest, res: Response): void => {
+  res.status(403).json({
+    success: false,
+    message: 'Only Super Admin can test Partner API keys.'
   });
 });
 
@@ -2683,7 +2730,12 @@ app.post('/api/tenant/shotora/messages', requireAuth, async (req: AuthenticatedR
 app.get('/api/tenant/shotora/usage', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const active = getActiveShotoraCreds();
   const month = typeof req.query.month === 'string' && /^\d{4}-\d{2}$/.test(req.query.month) ? req.query.month : '';
-  const result = await shotoraRequest(`/v1/partner/usage${month ? `?month=${encodeURIComponent(month)}` : ''}`);
+  const result = await shotoraRequest<{
+    month?: string;
+    currency?: string;
+    vendors?: Array<{ ref: string; name: string; conversations: number; callMinutes: number; callChargeMinor: number }>;
+    totals?: { conversations: number; callMinutes: number; callChargeMinor: number };
+  }>(`/v1/partner/usage${month ? `?month=${encodeURIComponent(month)}` : ''}`);
   if (!result.ok) {
     res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
       success: false,
@@ -2692,7 +2744,27 @@ app.get('/api/tenant/shotora/usage', requireAuth, async (req: AuthenticatedReque
     });
     return;
   }
-  res.json({ success: true, mode: active.mode, usage: result.data });
+  const existing = await getCompanyShotoraVendor(req.company!.id, active.mode);
+  const myRef = String(existing?.data.vendorRef || makeShotoraVendorRef(req.company!.id));
+  const mine = (result.data?.vendors || []).filter((v) => v.ref === myRef);
+  const totals = mine.reduce(
+    (acc, v) => ({
+      conversations: acc.conversations + (Number(v.conversations) || 0),
+      callMinutes: acc.callMinutes + (Number(v.callMinutes) || 0),
+      callChargeMinor: acc.callChargeMinor + (Number(v.callChargeMinor) || 0)
+    }),
+    { conversations: 0, callMinutes: 0, callChargeMinor: 0 }
+  );
+  res.json({
+    success: true,
+    mode: active.mode,
+    usage: {
+      month: result.data?.month || month,
+      currency: result.data?.currency || 'NGN',
+      vendors: mine,
+      totals
+    }
+  });
 });
 
 app.get('/api/tenant/shotora/events', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {

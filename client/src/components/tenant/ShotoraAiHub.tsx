@@ -5,21 +5,17 @@ import {
   Bot,
   CheckCircle2,
   Copy,
-  Eye,
-  EyeOff,
   Globe,
   KeyRound,
   Loader2,
   MessageSquare,
   Phone,
-  PlugZap,
   RefreshCw,
   Send,
   ShieldCheck,
   Trash2,
   UserCheck,
   Users,
-  Webhook,
   X
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
@@ -35,18 +31,10 @@ async function shotoraApi<T = any>(path: string, init: { method?: string; body?:
 }
 
 type ShotoraMode = 'test' | 'live';
-type ShotoraTab = 'overview' | 'keys' | 'chat' | 'staff' | 'usage';
+type ShotoraTab = 'overview' | 'chat' | 'staff' | 'usage';
 
-interface PublicShotoraConfig {
+interface VendorShotoraStatus {
   mode: ShotoraMode;
-  liveBaseUrl: string;
-  liveKeySet: boolean;
-  liveKeyMasked: string;
-  liveWebhookSet: boolean;
-  testBaseUrl: string;
-  testKeySet: boolean;
-  testKeyMasked: string;
-  testWebhookSet: boolean;
   activeConfigured: boolean;
 }
 
@@ -115,26 +103,9 @@ export const ShotoraAiHub: React.FC<Props> = ({
 
   const [activeTab, setActiveTab] = useState<ShotoraTab>('overview');
   const [loading, setLoading] = useState(true);
-  const [config, setConfig] = useState<PublicShotoraConfig | null>(null);
-  const [webhookUrl, setWebhookUrl] = useState('https://gopryce.com/api/webhooks/shotora');
+  const [status, setStatus] = useState<VendorShotoraStatus | null>(null);
   const [defaultVendorRef, setDefaultVendorRef] = useState('');
   const [vendor, setVendor] = useState<VendorInfo | null>(null);
-
-  // Mode switching & connection testing
-  const [switchingMode, setSwitchingMode] = useState(false);
-  const [testingConn, setTestingConn] = useState(false);
-  const [connStatus, setConnStatus] = useState<{ ok: boolean; message: string } | null>(null);
-
-  // Keys form
-  const [formMode, setFormMode] = useState<ShotoraMode>('test');
-  const [testBaseUrl, setTestBaseUrl] = useState('https://api.shotoraai.com');
-  const [testApiKey, setTestApiKey] = useState('');
-  const [testWebhookSecret, setTestWebhookSecret] = useState('');
-  const [liveBaseUrl, setLiveBaseUrl] = useState('https://api.shotoraai.com');
-  const [liveApiKey, setLiveApiKey] = useState('');
-  const [liveWebhookSecret, setLiveWebhookSecret] = useState('');
-  const [showSecrets, setShowSecrets] = useState<Record<string, boolean>>({});
-  const [savingKeys, setSavingKeys] = useState(false);
 
   // Vendor provisioning & channels
   const [vendorRefInput, setVendorRefInput] = useState('');
@@ -147,6 +118,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
     webChatStatus: channels.webChatStatus
   });
   const [savingChannels, setSavingChannels] = useState(false);
+  const [showChannelModal, setShowChannelModal] = useState(false);
 
   // Access token minter
   const [mintingToken, setMintingToken] = useState(false);
@@ -157,7 +129,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
     mode: string;
   } | null>(null);
 
-  // Live AI Chat tester (§5)
+  // Live AI Chat (§5)
   const [customerRef, setCustomerRef] = useState('cust_1001');
   const [customerName, setCustomerName] = useState('Ada Okafor');
   const [conversationId, setConversationId] = useState('');
@@ -171,17 +143,16 @@ export const ShotoraAiHub: React.FC<Props> = ({
   const [syncingStaffRef, setSyncingStaffRef] = useState<string | null>(null);
   const [customStaff, setCustomStaff] = useState({ staffRef: '', firstName: '', lastName: '', role: 'AGENT' as 'OWNER' | 'ADMIN' | 'AGENT' });
 
-  // Usage & Webhooks (§6 & §8)
+  // Usage & Events (§6 & §8)
   const [usageMonth, setUsageMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [usage, setUsage] = useState<ShotoraUsage | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(false);
   const [events, setEvents] = useState<TenantRecordRow[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
-  const [showConfigModal, setShowConfigModal] = useState(false);
 
   useEffect(() => {
     if (openConfigTrigger > 0) {
-      setShowConfigModal(true);
+      setShowChannelModal(true);
     }
   }, [openConfigTrigger]);
 
@@ -197,18 +168,14 @@ export const ShotoraAiHub: React.FC<Props> = ({
     setLoading(true);
     try {
       const data = await shotoraApi<any>('/shotora/config');
-      setConfig(data.config);
-      setWebhookUrl(data.webhookUrl || 'https://gopryce.com/api/webhooks/shotora');
+      setStatus(data.config);
       setDefaultVendorRef(data.defaultVendorRef || '');
       setVendor(data.vendor || null);
-      setFormMode(data.config.mode);
-      setTestBaseUrl(data.config.testBaseUrl || 'https://api.shotoraai.com');
-      setLiveBaseUrl(data.config.liveBaseUrl || 'https://api.shotoraai.com');
       setVendorRefInput(data.vendor?.vendorRef || data.defaultVendorRef || '');
       setVendorNameInput(data.vendor?.name || companyName);
       setVendorIndustryInput(data.vendor?.industry || industry);
     } catch (err: any) {
-      toast.error(err.message || 'Unable to load Shotora AI config.');
+      toast.error(err.message || 'Unable to load Shotora AI status.');
     } finally {
       setLoading(false);
     }
@@ -282,74 +249,6 @@ export const ShotoraAiHub: React.FC<Props> = ({
     toast.success(`${label} copied to clipboard.`);
   };
 
-  const quickToggleMode = async (nextMode: ShotoraMode) => {
-    if (!config || config.mode === nextMode) return;
-    setSwitchingMode(true);
-    try {
-      const res = await shotoraApi<any>('/shotora/config', {
-        method: 'PUT',
-        body: { mode: nextMode }
-      });
-      setConfig(res.config);
-      setFormMode(nextMode);
-      setConnStatus(null);
-      toast.success(res.message || `Switched to ${nextMode.toUpperCase()} mode.`);
-      loadConfig();
-    } catch (err: any) {
-      toast.error(err.message || 'Mode switch failed.');
-    } finally {
-      setSwitchingMode(false);
-    }
-  };
-
-  const saveKeysAndMode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingKeys(true);
-    try {
-      const payload: Record<string, string> = {
-        mode: formMode,
-        testBaseUrl: testBaseUrl.trim(),
-        liveBaseUrl: liveBaseUrl.trim()
-      };
-      if (testApiKey.trim()) payload.testApiKey = testApiKey.trim();
-      if (testWebhookSecret.trim()) payload.testWebhookSecret = testWebhookSecret.trim();
-      if (liveApiKey.trim()) payload.liveApiKey = liveApiKey.trim();
-      if (liveWebhookSecret.trim()) payload.liveWebhookSecret = liveWebhookSecret.trim();
-
-      const res = await shotoraApi<any>('/shotora/config', {
-        method: 'PUT',
-        body: payload
-      });
-      setConfig(res.config);
-      setTestApiKey('');
-      setTestWebhookSecret('');
-      setLiveApiKey('');
-      setLiveWebhookSecret('');
-      setConnStatus(null);
-      toast.success(res.message || 'Shotora AI keys saved.');
-      loadConfig();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to save keys.');
-    } finally {
-      setSavingKeys(false);
-    }
-  };
-
-  const testConnection = async () => {
-    setTestingConn(true);
-    setConnStatus(null);
-    try {
-      const res = await shotoraApi<any>('/shotora/test-connection', { method: 'POST' });
-      setConnStatus({ ok: true, message: res.message });
-      toast.success(res.message || 'Shotora AI connected.');
-    } catch (err: any) {
-      setConnStatus({ ok: false, message: err.message });
-      toast.error(err.message || 'Connection test failed.');
-    } finally {
-      setTestingConn(false);
-    }
-  };
-
   const provisionVendor = async (e: React.FormEvent) => {
     e.preventDefault();
     setProvisioning(true);
@@ -363,7 +262,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
         }
       });
       setVendor(res.vendor);
-      toast.success(res.message || 'Vendor provisioned.');
+      toast.success(res.message || 'Vendor provisioned in Shotora AI.');
     } catch (err: any) {
       toast.error(err.message || 'Provisioning failed.');
     } finally {
@@ -393,6 +292,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
     setSavingChannels(true);
     try {
       await onUpdateChannels(channelForm);
+      setShowChannelModal(false);
     } finally {
       setSavingChannels(false);
     }
@@ -411,7 +311,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
         businessId: res.businessId,
         mode: res.mode
       });
-      toast.success(`Access token minted — valid for ${Math.round((res.expiresIn || 900) / 60)} min (${res.mode.toUpperCase()}).`);
+      toast.success(`Access token minted — valid for ${Math.round((res.expiresIn || 900) / 60)} min.`);
     } catch (err: any) {
       toast.error(err.message || 'Unable to mint access token.');
     } finally {
@@ -503,109 +403,53 @@ export const ShotoraAiHub: React.FC<Props> = ({
     }
   };
 
-  const isLive = config?.mode === 'live';
+  const isLive = status?.mode === 'live';
 
   return (
     <div className="space-y-6">
-      {/* Top Banner: Live / Test Mode Switcher & Connection Status */}
+      {/* Top Banner (Read-only platform status; API keys managed by Super Admin) */}
       <div className="rounded-2xl bg-gradient-to-r from-[#1e2756] via-[#253b80] to-[#2563eb] p-5 sm:p-6 text-white shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h3 className="text-lg sm:text-xl font-bold tracking-tight text-white">
-                Shotora AI Partner Call Center
+                ShotoraAI Omnichannel Call Center
               </h3>
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${
-                  isLive
-                    ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-300/40'
-                    : 'bg-amber-400/20 text-amber-100 border border-amber-300/40'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full ${isLive ? 'bg-emerald-400' : 'bg-amber-300'}`} />
-                {isLive ? 'LIVE MODE' : 'TEST MODE'}
-              </span>
-              {config?.activeConfigured ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/15 text-white">
+              {status?.activeConfigured ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-400/20 text-emerald-100 border border-emerald-300/40">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-                  Key Configured
+                  Connected · {isLive ? 'LIVE' : 'TEST'}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/30 text-rose-100 border border-rose-300/40">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-400/20 text-amber-100 border border-amber-300/40">
                   <AlertCircle className="w-3.5 h-3.5" />
-                  Key Required
+                  Awaiting Platform Activation
                 </span>
               )}
             </div>
             <p className="text-xs sm:text-sm text-blue-100 mt-1.5 max-w-2xl">
-              Manage your Shotora AI Partner API keys, switch between Test and Live environments, provision your company vendor, sync support agents, test AI customer chat, and monitor metered usage & webhooks.
+              Manage your company&apos;s AI phone, WhatsApp, and web chat lines, sync support agents, test live AI customer chat, and review your monthly usage &amp; handoff events.
             </p>
           </div>
 
-          {/* One-Click Test <-> Live Switch */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <div className="inline-flex items-center bg-slate-900/35 p-1 rounded-xl border border-white/15">
-              <button
-                type="button"
-                disabled={switchingMode || loading}
-                onClick={() => quickToggleMode('test')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  !isLive
-                    ? 'bg-amber-400 text-slate-900 shadow-sm'
-                    : 'text-blue-100 hover:text-white'
-                }`}
-              >
-                Test Mode
-              </button>
-              <button
-                type="button"
-                disabled={switchingMode || loading}
-                onClick={() => quickToggleMode('live')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  isLive
-                    ? 'bg-emerald-400 text-slate-900 shadow-sm'
-                    : 'text-blue-100 hover:text-white'
-                }`}
-              >
-                Live Mode
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={testConnection}
-              disabled={testingConn || loading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20 transition-all disabled:opacity-60"
-            >
-              {testingConn ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PlugZap className="w-3.5 h-3.5" />}
-              Test Connection
-            </button>
-          </div>
-        </div>
-
-        {/* Status strip */}
-        {connStatus && (
-          <div
-            className={`mt-4 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-              connStatus.ok
-                ? 'bg-emerald-500/20 text-emerald-100 border border-emerald-400/30'
-                : 'bg-rose-500/25 text-rose-100 border border-rose-400/30'
-            }`}
+          <button
+            type="button"
+            onClick={() => setShowChannelModal(true)}
+            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#1e2756] hover:bg-blue-50 text-xs font-bold shadow-sm transition-all"
           >
-            {connStatus.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-            <span>{connStatus.message}</span>
-          </div>
-        )}
+            <Phone className="w-3.5 h-3.5" />
+            Manage Channel Lines
+          </button>
+        </div>
       </div>
 
       {/* Sub-Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         {[
           { id: 'overview' as ShotoraTab, label: 'Overview & Channels', icon: <Bot className="w-4 h-4" /> },
-          { id: 'keys' as ShotoraTab, label: 'API Keys & Live/Test', icon: <KeyRound className="w-4 h-4" /> },
           { id: 'chat' as ShotoraTab, label: 'Live AI Chat', icon: <MessageSquare className="w-4 h-4" /> },
           { id: 'staff' as ShotoraTab, label: 'Staff Sync', icon: <Users className="w-4 h-4" /> },
-          { id: 'usage' as ShotoraTab, label: 'Webhooks & Usage', icon: <Activity className="w-4 h-4" /> }
+          { id: 'usage' as ShotoraTab, label: 'Usage & Events', icon: <Activity className="w-4 h-4" /> }
         ].map((tab) => (
           <button
             key={tab.id}
@@ -630,14 +474,13 @@ export const ShotoraAiHub: React.FC<Props> = ({
       {loading ? (
         <div className="py-12 flex items-center justify-center text-slate-500 text-sm gap-2">
           <Loader2 className="w-5 h-5 animate-spin text-[#2563eb]" />
-          Loading Shotora AI configuration...
+          Loading ShotoraAI workspace...
         </div>
       ) : (
         <>
           {/* TAB 1: OVERVIEW & CHANNELS */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              {/* Assigned Channels */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="p-5 rounded-2xl bg-[#f1f5f9] border border-slate-200/70 space-y-1.5">
                   <Phone className="w-5 h-5 text-[#2563eb]" />
@@ -659,13 +502,13 @@ export const ShotoraAiHub: React.FC<Props> = ({
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Vendor Provisioning (§3) */}
+                {/* Vendor Provisioning */}
                 <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-sm font-bold text-slate-900">Shotora AI Vendor Record (§3)</h4>
+                      <h4 className="text-sm font-bold text-slate-900">Your ShotoraAI Vendor Profile</h4>
                       <p className="text-xs text-slate-500">
-                        Each company is provisioned as a dedicated Shotora AI vendor with its own <code className="text-[11px] bg-slate-100 px-1 py-0.5 rounded">X-Business-Id</code>.
+                        Activate your company in ShotoraAI to enable AI chat, voice calls, WhatsApp, and staff inbox access.
                       </p>
                     </div>
                     {vendor && (
@@ -694,7 +537,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                         </button>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500 font-semibold">Business ID (X-Business-Id):</span>
+                        <span className="text-slate-500 font-semibold">Business ID:</span>
                         <button
                           type="button"
                           onClick={() => copyText(vendor.businessId, 'Business ID')}
@@ -702,10 +545,6 @@ export const ShotoraAiHub: React.FC<Props> = ({
                         >
                           {vendor.businessId || 'Pending'} <Copy className="w-3 h-3" />
                         </button>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500 font-semibold">Environment:</span>
-                        <span className="font-bold uppercase text-slate-700">{vendor.mode}</span>
                       </div>
                     </div>
                   )}
@@ -718,7 +557,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                         value={vendorRefInput}
                         onChange={(e) => setVendorRefInput(e.target.value)}
                         placeholder={defaultVendorRef || 'pryce_company_id'}
-                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#2563eb]/20 focus:border-[#2563eb]"
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:border-[#2563eb]"
                       />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -728,7 +567,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                           type="text"
                           value={vendorNameInput}
                           onChange={(e) => setVendorNameInput(e.target.value)}
-                          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2563eb]/20 focus:border-[#2563eb]"
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#2563eb]"
                         />
                       </div>
                       <div>
@@ -738,7 +577,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                           value={vendorIndustryInput}
                           onChange={(e) => setVendorIndustryInput(e.target.value)}
                           placeholder="e.g. FMCG, Fintech"
-                          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2563eb]/20 focus:border-[#2563eb]"
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#2563eb]"
                         />
                       </div>
                     </div>
@@ -749,7 +588,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-60"
                       >
                         {provisioning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                        {vendor ? 'Sync / Re-verify Vendor' : 'Provision Vendor in Shotora AI'}
+                        {vendor ? 'Sync Vendor Profile' : 'Activate ShotoraAI Vendor'}
                       </button>
                       {vendor && vendor.status === 'Active' && (
                         <button
@@ -758,7 +597,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                           onClick={() => suspendOrRestoreVendor('suspend')}
                           className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold"
                         >
-                          Suspend Vendor
+                          Suspend
                         </button>
                       )}
                       {vendor && vendor.status !== 'Active' && (
@@ -768,21 +607,21 @@ export const ShotoraAiHub: React.FC<Props> = ({
                           onClick={() => suspendOrRestoreVendor('restore')}
                           className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold"
                         >
-                          Restore Vendor
+                          Restore
                         </button>
                       )}
                     </div>
                   </form>
                 </div>
 
-                {/* Access Token Minter (§2) + Channel Line Settings */}
+                {/* Access Token Minter + Channel Lines */}
                 <div className="space-y-5">
                   <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <h4 className="text-sm font-bold text-slate-900">Dashboard & GraphQL Access Token (§2)</h4>
+                        <h4 className="text-sm font-bold text-slate-900">Vendor Dashboard Access Token</h4>
                         <p className="text-xs text-slate-500">
-                          Mint a short-lived 15-minute JWT for REST <code className="text-[11px] bg-slate-100 px-1 rounded">/v1/*</code>, GraphQL <code className="text-[11px] bg-slate-100 px-1 rounded">/v1/graphql</code>, or Socket.IO <code className="text-[11px] bg-slate-100 px-1 rounded">/dashboard</code>.
+                          Generate a short-lived 15-minute access token scoped strictly to your business for widget or inbox integrations.
                         </p>
                       </div>
                       <button
@@ -792,14 +631,14 @@ export const ShotoraAiHub: React.FC<Props> = ({
                         className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-60"
                       >
                         {mintingToken ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
-                        Mint Owner Token
+                        Mint Token
                       </button>
                     </div>
 
                     {mintedToken && (
                       <div className="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs space-y-2 font-mono">
                         <div className="flex items-center justify-between text-[11px] text-slate-400">
-                          <span>Expires in {mintedToken.expiresIn}s · {mintedToken.mode.toUpperCase()}</span>
+                          <span>Expires in {mintedToken.expiresIn}s</span>
                           <button
                             type="button"
                             onClick={() => copyText(mintedToken.accessToken, 'Access Token')}
@@ -815,7 +654,6 @@ export const ShotoraAiHub: React.FC<Props> = ({
                     )}
                   </div>
 
-                  {/* Update Displayed Omnichannel Numbers */}
                   <form onSubmit={saveChannels} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
                     <h4 className="text-sm font-bold text-slate-900">Assigned Omnichannel Lines</h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -846,7 +684,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                       >
                         <option value="Active">Web Chat: Active</option>
                         <option value="Paused">Web Chat: Paused</option>
-                        <option value="Provisioning">Web Chat: Provisioning</option>
+                        <option value="Pending Setup">Web Chat: Pending Setup</option>
                       </select>
                       <button
                         type="submit"
@@ -862,252 +700,18 @@ export const ShotoraAiHub: React.FC<Props> = ({
             </div>
           )}
 
-          {/* TAB 2: API KEYS & LIVE/TEST MODE */}
-          {activeTab === 'keys' && (
-            <form onSubmit={saveKeysAndMode} className="space-y-6">
-              {/* Active Environment Selector */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">Active Environment Mode</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Switch seamlessly between <strong>Test Mode</strong> (sandbox/staging keys) and <strong>Live Mode</strong> (production <code className="bg-slate-200/70 px-1 rounded">sk_live_…</code> key).
-                  </p>
-                </div>
-                <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setFormMode('test')}
-                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                      formMode === 'test'
-                        ? 'bg-amber-500 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    Test Mode
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFormMode('live')}
-                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                      formMode === 'live'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    Live Mode
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Test Credentials Card */}
-                <div
-                  className={`p-5 rounded-2xl border-2 transition-all space-y-4 ${
-                    formMode === 'test' ? 'border-amber-400 bg-amber-50/30' : 'border-slate-200 bg-white'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold uppercase">
-                        Test / Sandbox
-                      </span>
-                      <h4 className="text-sm font-bold text-slate-900 mt-1">Test Environment Keys</h4>
-                    </div>
-                    {config?.testKeySet && (
-                      <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg font-semibold">
-                        Saved: {config.testKeyMasked}
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Test API Base URL</label>
-                    <input
-                      type="url"
-                      value={testBaseUrl}
-                      onChange={(e) => setTestBaseUrl(e.target.value)}
-                      placeholder="https://api.shotoraai.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono focus:outline-none focus:border-[#2563eb]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Test Secret Key <span className="text-slate-400 font-normal">(leave blank to keep existing)</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showSecrets.testKey ? 'text' : 'password'}
-                        value={testApiKey}
-                        onChange={(e) => setTestApiKey(e.target.value)}
-                        placeholder={config?.testKeySet ? '•••••••••••••••• (saved)' : 'sk_test_... or sk_live_...'}
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono focus:outline-none focus:border-[#2563eb]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecrets((p) => ({ ...p, testKey: !p.testKey }))}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showSecrets.testKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Test Webhook Secret {config?.testWebhookSet && <span className="text-emerald-600">(Configured)</span>}
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showSecrets.testWh ? 'text' : 'password'}
-                        value={testWebhookSecret}
-                        onChange={(e) => setTestWebhookSecret(e.target.value)}
-                        placeholder={config?.testWebhookSet ? '•••••••••••••••• (saved)' : 'whsec_...'}
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono focus:outline-none focus:border-[#2563eb]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecrets((p) => ({ ...p, testWh: !p.testWh }))}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showSecrets.testWh ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Live Credentials Card */}
-                <div
-                  className={`p-5 rounded-2xl border-2 transition-all space-y-4 ${
-                    formMode === 'live' ? 'border-emerald-500 bg-emerald-50/30' : 'border-slate-200 bg-white'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold uppercase">
-                        Production / Live
-                      </span>
-                      <h4 className="text-sm font-bold text-slate-900 mt-1">Live Environment Keys</h4>
-                    </div>
-                    {config?.liveKeySet && (
-                      <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg font-semibold">
-                        Saved: {config.liveKeyMasked}
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Live API Base URL</label>
-                    <input
-                      type="url"
-                      value={liveBaseUrl}
-                      onChange={(e) => setLiveBaseUrl(e.target.value)}
-                      placeholder="https://api.shotoraai.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono focus:outline-none focus:border-[#2563eb]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Live Secret Key <span className="text-slate-400 font-normal">(sk_live_…)</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showSecrets.liveKey ? 'text' : 'password'}
-                        value={liveApiKey}
-                        onChange={(e) => setLiveApiKey(e.target.value)}
-                        placeholder={config?.liveKeySet ? '•••••••••••••••• (saved)' : 'sk_live_...'}
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono focus:outline-none focus:border-[#2563eb]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecrets((p) => ({ ...p, liveKey: !p.liveKey }))}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showSecrets.liveKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Live Webhook Secret {config?.liveWebhookSet && <span className="text-emerald-600">(Configured)</span>}
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showSecrets.liveWh ? 'text' : 'password'}
-                        value={liveWebhookSecret}
-                        onChange={(e) => setLiveWebhookSecret(e.target.value)}
-                        placeholder={config?.liveWebhookSet ? '•••••••••••••••• (saved)' : 'whsec_...'}
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono focus:outline-none focus:border-[#2563eb]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecrets((p) => ({ ...p, liveWh: !p.liveWh }))}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showSecrets.liveWh ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Webhook Endpoint Box */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <Webhook className="w-5 h-5 text-[#2563eb] mt-0.5 shrink-0" />
-                  <div>
-                    <div className="text-xs font-bold text-slate-800">Your Shotora AI Webhook Endpoint (§6)</div>
-                    <div className="text-xs font-mono text-[#2563eb] break-all mt-0.5">{webhookUrl}</div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Give this HTTPS URL to Shotora AI staff. Signatures (<code className="bg-slate-200/70 px-1 rounded">X-Shotora-Signature</code>) are verified with constant-time HMAC-SHA256.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => copyText(webhookUrl, 'Webhook URL')}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700"
-                >
-                  <Copy className="w-3.5 h-3.5" /> Copy URL
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={testConnection}
-                  disabled={testingConn}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
-                >
-                  {testingConn ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PlugZap className="w-3.5 h-3.5" />}
-                  Test Active Connection
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingKeys}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
-                >
-                  {savingKeys ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-                  Save Keys & Apply {formMode.toUpperCase()} Mode
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* TAB 3: LIVE IN-APP AI CHAT TESTER (§5) */}
+          {/* TAB 2: LIVE AI CHAT */}
           {activeTab === 'chat' && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900">Customer Context (§5)</h4>
+                  <h4 className="text-sm font-bold text-slate-900">Customer Context</h4>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Send messages to <code className="bg-slate-200/70 px-1 rounded">/v1/partner/vendors/{'{ref}'}/messages</code>. Allow up to 60 seconds for AI reasoning.
+                    Test your AI support agent live as a customer. Allow up to 60 seconds for AI reasoning.
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Customer Ref (X-Customer-Id)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Customer Ref</label>
                   <input
                     type="text"
                     value={customerRef}
@@ -1127,7 +731,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Active Conversation ID</label>
                   <div className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-mono text-slate-600 truncate">
-                    {conversationId || 'Will be assigned on first message'}
+                    {conversationId || 'Assigned on first message'}
                   </div>
                 </div>
                 <button
@@ -1146,9 +750,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                 <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Bot className="w-4 h-4 text-[#2563eb]" />
-                    <span className="text-xs font-bold text-slate-800">
-                      In-App Customer Chat ({isLive ? 'LIVE' : 'TEST'})
-                    </span>
+                    <span className="text-xs font-bold text-slate-800">In-App Customer Chat</span>
                   </div>
                   <span className="text-[11px] text-slate-500 font-mono">
                     Vendor: {vendor?.vendorRef || defaultVendorRef}
@@ -1160,7 +762,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                     <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 text-xs px-6">
                       <MessageSquare className="w-8 h-8 mb-2 text-slate-300" />
                       <p className="font-semibold text-slate-500">No messages yet</p>
-                      <p className="mt-1">Type a customer question below (e.g., &ldquo;When do you open on Saturday?&rdquo;) to test your Shotora AI agent live.</p>
+                      <p className="mt-1">Send a customer question below to test your ShotoraAI agent live.</p>
                     </div>
                   ) : (
                     messages.map((m) => (
@@ -1194,7 +796,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                   {sendingMsg && (
                     <div className="flex items-center gap-2 text-xs text-slate-500">
                       <Loader2 className="w-4 h-4 animate-spin text-[#2563eb]" />
-                      Shotora AI is thinking...
+                      ShotoraAI is thinking...
                     </div>
                   )}
                 </div>
@@ -1220,11 +822,11 @@ export const ShotoraAiHub: React.FC<Props> = ({
             </div>
           )}
 
-          {/* TAB 4: STAFF SYNC (§4) */}
+          {/* TAB 3: STAFF SYNC */}
           {activeTab === 'staff' && (
             <div className="space-y-6">
               <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <h4 className="text-sm font-bold text-slate-900">Sync Custom Staff Member (§4)</h4>
+                <h4 className="text-sm font-bold text-slate-900">Sync Custom Support Agent</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                   <input
                     type="text"
@@ -1262,7 +864,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                     onClick={() => syncStaffMember(customStaff.staffRef, customStaff.firstName, customStaff.lastName, customStaff.role)}
                     className="px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50"
                   >
-                    Sync to Shotora
+                    Sync to ShotoraAI
                   </button>
                 </div>
               </div>
@@ -1272,8 +874,8 @@ export const ShotoraAiHub: React.FC<Props> = ({
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       <th className="py-3 px-4">Team Member</th>
-                      <th className="py-3 px-4">Shotora Staff Ref</th>
-                      <th className="py-3 px-4">Shotora Role</th>
+                      <th className="py-3 px-4">Staff Ref</th>
+                      <th className="py-3 px-4">Role</th>
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -1281,7 +883,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                     {staffList.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="py-8 text-center text-slate-400">
-                          No employees or marketers found in your workspace yet. Use the form above or add staff in Users & Roles.
+                          No employees or marketers found yet. Use the form above or add team members in Users &amp; Roles.
                         </td>
                       </tr>
                     ) : (
@@ -1322,7 +924,6 @@ export const ShotoraAiHub: React.FC<Props> = ({
                                   disabled={mintingToken}
                                   onClick={() => mintToken(person.ref)}
                                   className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
-                                  title="Mint staff access token"
                                 >
                                   Token
                                 </button>
@@ -1347,15 +948,14 @@ export const ShotoraAiHub: React.FC<Props> = ({
             </div>
           )}
 
-          {/* TAB 5: WEBHOOKS & USAGE (§6 & §8) */}
+          {/* TAB 4: USAGE & EVENTS */}
           {activeTab === 'usage' && (
             <div className="space-y-6">
-              {/* Monthly Usage (§8) */}
               <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">Partner Usage & Metered Calls (§8)</h4>
-                    <p className="text-xs text-slate-500">Live usage from <code className="bg-slate-100 px-1 rounded">GET /v1/partner/usage</code> (amounts converted from kobo to NGN).</p>
+                    <h4 className="text-sm font-bold text-slate-900">Your Monthly AI Usage</h4>
+                    <p className="text-xs text-slate-500">Conversations and metered call minutes for your business.</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <input
@@ -1389,24 +989,23 @@ export const ShotoraAiHub: React.FC<Props> = ({
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
                       <div className="text-[11px] font-bold uppercase text-slate-400">Call Charges</div>
                       <div className="text-2xl font-extrabold text-[#2563eb] mt-1">
-                        {formatCurrency(((usage.totals?.callChargeMinor ?? 0) / 100))}
+                        {formatCurrency((usage.totals?.callChargeMinor ?? 0) / 100)}
                       </div>
                     </div>
                   </div>
                 ) : (
                   <div className="p-4 rounded-xl bg-slate-50 text-xs text-slate-500">
-                    Click <strong>Fetch Usage</strong> once your active Shotora AI key is configured to view monthly conversation & call metrics.
+                    Click <strong>Fetch Usage</strong> to view your business&apos;s monthly ShotoraAI metrics.
                   </div>
                 )}
               </div>
 
-              {/* Webhook Event Log (§6) */}
               <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">Incoming Webhook Events (§6)</h4>
+                    <h4 className="text-sm font-bold text-slate-900">Handoff &amp; Live Events</h4>
                     <p className="text-xs text-slate-500">
-                      Real-time events delivered to <code className="bg-slate-100 px-1 rounded">{webhookUrl}</code>. Handoffs & callbacks automatically create Customer Enquiries.
+                      Incoming ShotoraAI handoffs and callback requests automatically create open Customer Enquiries.
                     </p>
                   </div>
                   <button
@@ -1433,7 +1032,7 @@ export const ShotoraAiHub: React.FC<Props> = ({
                       {events.length === 0 ? (
                         <tr>
                           <td colSpan={4} className="py-8 text-center text-slate-400">
-                            No Shotora AI webhook events received yet.
+                            No ShotoraAI events recorded for your business yet.
                           </td>
                         </tr>
                       ) : (
@@ -1465,300 +1064,73 @@ export const ShotoraAiHub: React.FC<Props> = ({
         </>
       )}
 
-      {/* Configure ShotoraAI Modal (triggered by Configure ShotoraAI button) */}
-      {showConfigModal && (
+      {/* Vendor Channel Configuration Modal (NO Partner API keys) */}
+      {showChannelModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <div className="bg-gradient-to-r from-[#1e2756] via-[#253b80] to-[#2563eb] px-6 py-4 text-white flex items-center justify-between shrink-0">
+          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden">
+            <div className="bg-gradient-to-r from-[#1e2756] via-[#253b80] to-[#2563eb] px-6 py-4 text-white flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-base sm:text-lg text-white">Configure ShotoraAI</h3>
+                <h3 className="font-bold text-base text-white">Configure ShotoraAI Channels</h3>
                 <p className="text-xs text-blue-100 mt-0.5">
-                  Switch between Test and Live mode, enter Partner API keys, and update omnichannel lines.
+                  Update your assigned Phone, WhatsApp, and Web Chat settings.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setShowConfigModal(false)}
-                className="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition-colors"
+                onClick={() => setShowChannelModal(false)}
+                className="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setSavingKeys(true);
-                try {
-                  const payload: Record<string, string> = {
-                    mode: formMode,
-                    testBaseUrl: testBaseUrl.trim(),
-                    liveBaseUrl: liveBaseUrl.trim()
-                  };
-                  if (testApiKey.trim()) payload.testApiKey = testApiKey.trim();
-                  if (testWebhookSecret.trim()) payload.testWebhookSecret = testWebhookSecret.trim();
-                  if (liveApiKey.trim()) payload.liveApiKey = liveApiKey.trim();
-                  if (liveWebhookSecret.trim()) payload.liveWebhookSecret = liveWebhookSecret.trim();
-
-                  const res = await shotoraApi<any>('/shotora/config', {
-                    method: 'PUT',
-                    body: payload
-                  });
-                  setConfig(res.config);
-                  setTestApiKey('');
-                  setTestWebhookSecret('');
-                  setLiveApiKey('');
-                  setLiveWebhookSecret('');
-
-                  if (onUpdateChannels) {
-                    await onUpdateChannels(channelForm);
-                  }
-                  toast.success(res.message || `ShotoraAI saved (${formMode.toUpperCase()} mode).`);
-                  setShowConfigModal(false);
-                  loadConfig();
-                } catch (err: any) {
-                  toast.error(err.message || 'Failed to save ShotoraAI configuration.');
-                } finally {
-                  setSavingKeys(false);
-                }
-              }}
-              className="p-6 overflow-y-auto space-y-5"
-            >
-              {/* Environment Mode Switch */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-bold text-slate-800">Active Environment Mode</div>
-                  <div className="text-[11px] text-slate-500">
-                    Choose Test for sandbox keys or Live for production traffic.
-                  </div>
-                </div>
-                <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setFormMode('test')}
-                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      formMode === 'test' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    Test Mode
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFormMode('live')}
-                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      formMode === 'live' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    Live Mode
-                  </button>
-                </div>
+            <form onSubmit={saveChannels} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Assigned Phone Number</label>
+                <input
+                  type="text"
+                  value={channelForm.phoneNumber}
+                  onChange={(e) => setChannelForm((p) => ({ ...p, phoneNumber: e.target.value }))}
+                  placeholder="+234 ..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#2563eb]"
+                />
               </div>
-
-              {/* API Keys Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Test Keys */}
-                <div className={`p-4 rounded-2xl border-2 space-y-3 ${formMode === 'test' ? 'border-amber-400 bg-amber-50/30' : 'border-slate-200 bg-white'}`}>
-                  <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">
-                      Test Mode Keys
-                    </span>
-                    {config?.testKeySet && (
-                      <span className="text-[10px] font-mono text-emerald-700 font-bold">Saved</span>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Test API Base URL</label>
-                    <input
-                      type="url"
-                      value={testBaseUrl}
-                      onChange={(e) => setTestBaseUrl(e.target.value)}
-                      placeholder="https://api.shotoraai.com"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Test Secret Key</label>
-                    <div className="relative">
-                      <input
-                        type={showSecrets.mTestKey ? 'text' : 'password'}
-                        value={testApiKey}
-                        onChange={(e) => setTestApiKey(e.target.value)}
-                        placeholder={config?.testKeySet ? config.testKeyMasked : 'sk_test_...'}
-                        className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecrets((p) => ({ ...p, mTestKey: !p.mTestKey }))}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showSecrets.mTestKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Test Webhook Secret</label>
-                    <div className="relative">
-                      <input
-                        type={showSecrets.mTestWh ? 'text' : 'password'}
-                        value={testWebhookSecret}
-                        onChange={(e) => setTestWebhookSecret(e.target.value)}
-                        placeholder={config?.testWebhookSet ? '•••••••• (saved)' : 'whsec_...'}
-                        className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecrets((p) => ({ ...p, mTestWh: !p.mTestWh }))}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showSecrets.mTestWh ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Live Keys */}
-                <div className={`p-4 rounded-2xl border-2 space-y-3 ${formMode === 'live' ? 'border-emerald-500 bg-emerald-50/30' : 'border-slate-200 bg-white'}`}>
-                  <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
-                      Live Mode Keys
-                    </span>
-                    {config?.liveKeySet && (
-                      <span className="text-[10px] font-mono text-emerald-700 font-bold">Saved</span>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Live API Base URL</label>
-                    <input
-                      type="url"
-                      value={liveBaseUrl}
-                      onChange={(e) => setLiveBaseUrl(e.target.value)}
-                      placeholder="https://api.shotoraai.com"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Live Secret Key (sk_live_…)</label>
-                    <div className="relative">
-                      <input
-                        type={showSecrets.mLiveKey ? 'text' : 'password'}
-                        value={liveApiKey}
-                        onChange={(e) => setLiveApiKey(e.target.value)}
-                        placeholder={config?.liveKeySet ? config.liveKeyMasked : 'sk_live_...'}
-                        className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecrets((p) => ({ ...p, mLiveKey: !p.mLiveKey }))}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showSecrets.mLiveKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Live Webhook Secret</label>
-                    <div className="relative">
-                      <input
-                        type={showSecrets.mLiveWh ? 'text' : 'password'}
-                        value={liveWebhookSecret}
-                        onChange={(e) => setLiveWebhookSecret(e.target.value)}
-                        placeholder={config?.liveWebhookSet ? '•••••••• (saved)' : 'whsec_...'}
-                        className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSecrets((p) => ({ ...p, mLiveWh: !p.mLiveWh }))}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showSecrets.mLiveWh ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">WhatsApp Business Line</label>
+                <input
+                  type="text"
+                  value={channelForm.whatsappLine}
+                  onChange={(e) => setChannelForm((p) => ({ ...p, whatsappLine: e.target.value }))}
+                  placeholder="+234 ..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#2563eb]"
+                />
               </div>
-
-              {/* Omnichannel Lines */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div className="text-xs font-bold text-slate-800">Assigned Omnichannel Lines</div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Phone Number</label>
-                    <input
-                      type="text"
-                      value={channelForm.phoneNumber}
-                      onChange={(e) => setChannelForm((p) => ({ ...p, phoneNumber: e.target.value }))}
-                      placeholder="+234 ..."
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">WhatsApp Business Line</label>
-                    <input
-                      type="text"
-                      value={channelForm.whatsappLine}
-                      onChange={(e) => setChannelForm((p) => ({ ...p, whatsappLine: e.target.value }))}
-                      placeholder="+234 ..."
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Web Chat Status</label>
-                    <select
-                      value={channelForm.webChatStatus}
-                      onChange={(e) => setChannelForm((p) => ({ ...p, webChatStatus: e.target.value }))}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
-                    >
-                      <option value="Active">Active</option>
-                      <option value="Paused">Paused</option>
-                      <option value="Pending Setup">Pending Setup</option>
-                    </select>
-                  </div>
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Web Chat Status</label>
+                <select
+                  value={channelForm.webChatStatus}
+                  onChange={(e) => setChannelForm((p) => ({ ...p, webChatStatus: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Paused">Paused</option>
+                  <option value="Pending Setup">Pending Setup</option>
+                </select>
               </div>
-
-              {/* Webhook URL */}
-              <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-slate-700">Webhook URL (§6)</div>
-                  <div className="text-[11px] font-mono text-[#2563eb] truncate">{webhookUrl}</div>
-                </div>
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => copyText(webhookUrl, 'Webhook URL')}
-                  className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-[11px] font-bold text-[#2563eb] hover:bg-blue-50"
+                  onClick={() => setShowChannelModal(false)}
+                  className="px-4 py-2 text-xs font-bold text-slate-500"
                 >
-                  <Copy className="w-3 h-3" /> Copy
+                  Cancel
                 </button>
-              </div>
-
-              {/* Footer */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
                 <button
-                  type="button"
-                  onClick={testConnection}
-                  disabled={testingConn}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
+                  type="submit"
+                  disabled={savingChannels || !onUpdateChannels}
+                  className="px-5 py-2.5 rounded-full bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
                 >
-                  {testingConn ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PlugZap className="w-3.5 h-3.5" />}
-                  Test Connection
+                  {savingChannels ? 'Saving...' : 'Save Channel Settings'}
                 </button>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowConfigModal(false)}
-                    className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingKeys}
-                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
-                  >
-                    {savingKeys ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-                    Save ({formMode.toUpperCase()} Mode)
-                  </button>
-                </div>
               </div>
             </form>
           </div>
