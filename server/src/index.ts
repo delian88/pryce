@@ -39,6 +39,15 @@ import {
   verifyAuthToken,
   verifyPassword
 } from './auth.js';
+import {
+  getActiveShotoraCreds,
+  getPublicShotoraConfig,
+  getShotoraConfig,
+  loadShotoraConfigFromDb,
+  saveShotoraConfigToDb,
+  shotoraRequest,
+  verifyShotoraSignature
+} from './shotora.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,7 +63,12 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({
+  limit: '5mb',
+  verify: (req: Request & { rawBody?: string }, _res, buf) => {
+    req.rawBody = buf.toString('utf8');
+  }
+}));
 
 // Fallback directory when DATABASE_URL is not set
 const DATA_DIR = process.env.DATA_DIR
@@ -2303,6 +2317,492 @@ app.post('/api/tenant/inventory/items/:id/move', requireAuth, requirePermission(
   }
 });
 
+// ---------------------------------------------------------------------------
+// Shotora AI Partner API Integration (§1-§9: Keys, Live/Test Mode, Vendors,
+// Staff, Access Tokens, In-App Customer Messaging, Usage, Webhooks)
+// ---------------------------------------------------------------------------
+const seenShotoraWebhookIds = new Set<string>();
+
+function makeShotoraVendorRef(companyId: string): string {
+  const cleaned = companyId.replace(/[^a-zA-Z0-9._:-]/g, '_');
+  return `pryce_${cleaned}`.slice(0, 100);
+}
+
+async function getCompanyShotoraVendor(companyId: string, mode?: 'test' | 'live') {
+  const records = await tenantStore.listRecords(companyId, 'shotora_vendor');
+  if (mode) {
+    const exact = records.find((r) => r.data.mode === mode);
+    if (exact) return exact;
+  }
+  return records[0] || null;
+}
+
+app.get('/api/tenant/shotora/config', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const cfg = getPublicShotoraConfig();
+    const vendorRec = await getCompanyShotoraVendor(req.company!.id, cfg.mode);
+    const host = req.get('host') || 'gopryce.com';
+    const proto = req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0] : req.protocol || 'https';
+    res.json({
+      success: true,
+      config: cfg,
+      webhookUrl: `${proto}://${host}/api/webhooks/shotora`,
+      defaultVendorRef: makeShotoraVendorRef(req.company!.id),
+      vendor: vendorRec ? { id: vendorRec.id, ...vendorRec.data } : null,
+      channels: req.company!.workspace.shotoraChannels
+    });
+  } catch (err) {
+    console.error('[Shotora] GET config error:', err);
+    res.status(500).json({ success: false, message: 'Unable to load Shotora AI configuration.' });
+  }
+});
+
+app.put('/api/tenant/shotora/config', requireAuth, requirePermission('Manage settings', 'Handle enquiries'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const {
+      mode,
+      liveBaseUrl,
+      liveApiKey,
+      liveWebhookSecret,
+      testBaseUrl,
+      testApiKey,
+      testWebhookSecret
+    } = req.body || {};
+
+    const saved = await saveShotoraConfigToDb({
+      mode: mode === 'live' ? 'live' : mode === 'test' ? 'test' : undefined,
+      liveBaseUrl: typeof liveBaseUrl === 'string' ? liveBaseUrl : undefined,
+      liveApiKey: typeof liveApiKey === 'string' ? liveApiKey : undefined,
+      liveWebhookSecret: typeof liveWebhookSecret === 'string' ? liveWebhookSecret : undefined,
+      testBaseUrl: typeof testBaseUrl === 'string' ? testBaseUrl : undefined,
+      testApiKey: typeof testApiKey === 'string' ? testApiKey : undefined,
+      testWebhookSecret: typeof testWebhookSecret === 'string' ? testWebhookSecret : undefined
+    });
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: 'SHOTORA_CONFIG_UPDATED',
+      target: `Shotora AI (${saved.mode.toUpperCase()} mode)`,
+      details: {
+        mode: saved.mode,
+        liveBaseUrl: saved.liveBaseUrl,
+        testBaseUrl: saved.testBaseUrl,
+        liveKeyUpdated: Boolean(liveApiKey),
+        testKeyUpdated: Boolean(testApiKey)
+      },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({
+      success: true,
+      config: getPublicShotoraConfig(),
+      message: `Shotora AI settings saved (${saved.mode.toUpperCase()} mode active).`
+    });
+  } catch (err) {
+    console.error('[Shotora] PUT config error:', err);
+    res.status(500).json({ success: false, message: 'Unable to save Shotora AI configuration.' });
+  }
+});
+
+app.post('/api/tenant/shotora/test-connection', requireAuth, async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const active = getActiveShotoraCreds();
+  const result = await shotoraRequest<{ data?: unknown[]; nextCursor?: string }>('/v1/partner/vendors?limit=1');
+  if (!result.ok) {
+    res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
+      success: false,
+      mode: active.mode,
+      status: result.status,
+      message: result.data?.message || `Shotora AI returned HTTP ${result.status}. Check your ${active.mode.toUpperCase()} secret key.`
+    });
+    return;
+  }
+  res.json({
+    success: true,
+    mode: active.mode,
+    status: result.status,
+    vendorCount: Array.isArray(result.data?.data) ? result.data.data.length : 0,
+    message: `Connected to Shotora AI (${active.mode.toUpperCase()} mode) at ${active.baseUrl}.`
+  });
+});
+
+app.post('/api/tenant/shotora/provision', requireAuth, requirePermission('Manage settings', 'Handle enquiries'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const active = getActiveShotoraCreds();
+    const company = req.company!;
+    const ref = String(req.body?.ref || makeShotoraVendorRef(company.id)).trim();
+    const name = String(req.body?.name || company.companyName).trim();
+    const industry = String(req.body?.industry || company.industry || '').trim();
+
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,99}$/.test(ref)) {
+      res.status(400).json({ success: false, message: 'Vendor ref must be 1–100 chars (letters, numbers, ., -, :, _) starting with a letter or number.' });
+      return;
+    }
+
+    let result = await shotoraRequest<{ id?: string; ref?: string; name?: string; industry?: string; deletedAt?: string | null }>('/v1/partner/vendors', {
+      method: 'POST',
+      body: { ref, name, ...(industry ? { industry } : {}) }
+    });
+
+    if (result.status === 409) {
+      result = await shotoraRequest(`/v1/partner/vendors/${encodeURIComponent(ref)}`);
+    }
+
+    if (!result.ok) {
+      res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
+        success: false,
+        message: result.data?.message || `Shotora AI failed to provision vendor (HTTP ${result.status}).`
+      });
+      return;
+    }
+
+    const vendorPayload = {
+      vendorRef: result.data.ref || ref,
+      businessId: result.data.id || '',
+      name: result.data.name || name,
+      industry: result.data.industry || industry,
+      mode: active.mode,
+      status: result.data.deletedAt ? 'Suspended' : 'Active',
+      deletedAt: result.data.deletedAt || '',
+      provisionedAt: new Date().toISOString()
+    };
+
+    const existing = await getCompanyShotoraVendor(company.id, active.mode);
+    const savedRec = existing
+      ? await tenantStore.updateRecord(company.id, 'shotora_vendor', existing.id, vendorPayload)
+      : await tenantStore.createRecord(company.id, 'shotora_vendor', vendorPayload);
+
+    res.json({
+      success: true,
+      vendor: savedRec ? { id: savedRec.id, ...savedRec.data } : vendorPayload,
+      message: `Vendor "${vendorPayload.name}" provisioned in Shotora AI (${active.mode.toUpperCase()} mode).`
+    });
+  } catch (err) {
+    console.error('[Shotora] Provision error:', err);
+    res.status(500).json({ success: false, message: 'Unable to provision Shotora AI vendor.' });
+  }
+});
+
+app.delete('/api/tenant/shotora/vendor', requireAuth, requirePermission('Manage settings', 'Handle enquiries'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const active = getActiveShotoraCreds();
+  const existing = await getCompanyShotoraVendor(req.company!.id, active.mode);
+  const vendorRef = String(existing?.data.vendorRef || makeShotoraVendorRef(req.company!.id));
+  const result = await shotoraRequest(`/v1/partner/vendors/${encodeURIComponent(vendorRef)}`, { method: 'DELETE' });
+  if (!result.ok) {
+    res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
+      success: false,
+      message: result.data?.message || `Failed to suspend vendor (HTTP ${result.status}).`
+    });
+    return;
+  }
+  if (existing) {
+    await tenantStore.updateRecord(req.company!.id, 'shotora_vendor', existing.id, {
+      ...existing.data,
+      status: 'Suspended',
+      deletedAt: new Date().toISOString()
+    });
+  }
+  res.json({ success: true, message: `Vendor ${vendorRef} suspended in Shotora AI.` });
+});
+
+app.post('/api/tenant/shotora/vendor/restore', requireAuth, requirePermission('Manage settings', 'Handle enquiries'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const active = getActiveShotoraCreds();
+  const existing = await getCompanyShotoraVendor(req.company!.id, active.mode);
+  const vendorRef = String(existing?.data.vendorRef || makeShotoraVendorRef(req.company!.id));
+  const result = await shotoraRequest(`/v1/partner/vendors/${encodeURIComponent(vendorRef)}/restore`, { method: 'POST' });
+  if (!result.ok) {
+    res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
+      success: false,
+      message: result.data?.message || `Failed to restore vendor (HTTP ${result.status}).`
+    });
+    return;
+  }
+  if (existing) {
+    await tenantStore.updateRecord(req.company!.id, 'shotora_vendor', existing.id, {
+      ...existing.data,
+      status: 'Active',
+      deletedAt: ''
+    });
+  }
+  res.json({ success: true, message: `Vendor ${vendorRef} restored in Shotora AI.` });
+});
+
+app.post('/api/tenant/shotora/token', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const active = getActiveShotoraCreds();
+  const staffRef = typeof req.body?.staffRef === 'string' && req.body.staffRef.trim() ? req.body.staffRef.trim() : undefined;
+  const result = await shotoraRequest<{ accessToken?: string; expiresIn?: number }>('/v1/partner/token', {
+    method: 'POST',
+    body: staffRef ? { staffRef } : {}
+  });
+  if (!result.ok) {
+    res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
+      success: false,
+      message: result.data?.message || `Unable to mint Shotora AI access token (HTTP ${result.status}).`
+    });
+    return;
+  }
+  const existing = await getCompanyShotoraVendor(req.company!.id, active.mode);
+  res.json({
+    success: true,
+    mode: active.mode,
+    accessToken: result.data.accessToken,
+    expiresIn: result.data.expiresIn ?? 900,
+    businessId: existing?.data.businessId || '',
+    vendorRef: existing?.data.vendorRef || makeShotoraVendorRef(req.company!.id)
+  });
+});
+
+app.post('/api/tenant/shotora/staff/sync', requireAuth, requirePermission('Manage employees', 'Handle enquiries'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const active = getActiveShotoraCreds();
+  const { staffRef, firstName, lastName, role } = req.body || {};
+  const cleanRef = String(staffRef || '').trim();
+  const cleanFirst = String(firstName || '').trim();
+  const cleanLast = String(lastName || '').trim();
+  const cleanRole = ['OWNER', 'ADMIN', 'AGENT'].includes(String(role || '').toUpperCase())
+    ? String(role).toUpperCase()
+    : 'AGENT';
+
+  if (!cleanRef || !cleanFirst) {
+    res.status(400).json({ success: false, message: 'Staff reference and first name are required.' });
+    return;
+  }
+
+  const existing = await getCompanyShotoraVendor(req.company!.id, active.mode);
+  const vendorRef = String(existing?.data.vendorRef || makeShotoraVendorRef(req.company!.id));
+
+  const upsertStaff = await shotoraRequest(`/v1/partner/staff/${encodeURIComponent(cleanRef)}`, {
+    method: 'PUT',
+    body: { firstName: cleanFirst, lastName: cleanLast || '-' }
+  });
+  if (!upsertStaff.ok) {
+    res.status(upsertStaff.status >= 400 && upsertStaff.status < 600 ? upsertStaff.status : 502).json({
+      success: false,
+      message: upsertStaff.data?.message || `Failed to create/update staff in Shotora AI (HTTP ${upsertStaff.status}).`
+    });
+    return;
+  }
+
+  const assignRole = await shotoraRequest(
+    `/v1/partner/vendors/${encodeURIComponent(vendorRef)}/staff/${encodeURIComponent(cleanRef)}`,
+    {
+      method: 'PUT',
+      body: { role: cleanRole }
+    }
+  );
+  if (!assignRole.ok) {
+    res.status(assignRole.status >= 400 && assignRole.status < 600 ? assignRole.status : 502).json({
+      success: false,
+      message: assignRole.data?.message || `Staff created but assigning to vendor failed (HTTP ${assignRole.status}).`
+    });
+    return;
+  }
+
+  res.json({
+    success: true,
+    staffRef: cleanRef,
+    role: cleanRole,
+    vendorRef,
+    message: `${cleanFirst} ${cleanLast} synced to Shotora AI as ${cleanRole}.`
+  });
+});
+
+app.delete('/api/tenant/shotora/staff/:staffRef', requireAuth, requirePermission('Manage employees', 'Handle enquiries'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const active = getActiveShotoraCreds();
+  const staffRef = String(req.params.staffRef || '').trim();
+  const existing = await getCompanyShotoraVendor(req.company!.id, active.mode);
+  const vendorRef = String(existing?.data.vendorRef || makeShotoraVendorRef(req.company!.id));
+  const result = await shotoraRequest(
+    `/v1/partner/vendors/${encodeURIComponent(vendorRef)}/staff/${encodeURIComponent(staffRef)}`,
+    { method: 'DELETE' }
+  );
+  if (!result.ok) {
+    res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
+      success: false,
+      message: result.data?.message || `Failed to remove staff from vendor (HTTP ${result.status}).`
+    });
+    return;
+  }
+  res.json({ success: true, message: `Staff ${staffRef} removed from vendor ${vendorRef}.` });
+});
+
+app.post('/api/tenant/shotora/messages', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const active = getActiveShotoraCreds();
+  const { customerRef, customerName, conversationId, text, messageId } = req.body || {};
+  const msgText = String(text || '').trim();
+  if (!msgText) {
+    res.status(400).json({ success: false, message: 'Message text is required.' });
+    return;
+  }
+  if (msgText.length > 4000) {
+    res.status(400).json({ success: false, message: 'Message text cannot exceed 4,000 characters.' });
+    return;
+  }
+
+  const existing = await getCompanyShotoraVendor(req.company!.id, active.mode);
+  const vendorRef = String(existing?.data.vendorRef || makeShotoraVendorRef(req.company!.id));
+
+  const body: Record<string, unknown> = {
+    customer: {
+      ref: String(customerRef || `cust_${Date.now()}`).trim(),
+      name: String(customerName || 'Customer').trim()
+    },
+    text: msgText,
+    messageId: String(messageId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`).slice(0, 200)
+  };
+  if (conversationId) body.conversationId = String(conversationId);
+
+  const result = await shotoraRequest<{
+    conversationId?: string;
+    mode?: 'AI' | 'HUMAN';
+    reply?: { id: string; text: string } | null;
+    handoff?: boolean;
+  }>(`/v1/partner/vendors/${encodeURIComponent(vendorRef)}/messages`, {
+    method: 'POST',
+    body,
+    timeoutMs: 65000
+  });
+
+  if (!result.ok) {
+    res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
+      success: false,
+      message: result.data?.message || `Shotora AI message failed (HTTP ${result.status}).`
+    });
+    return;
+  }
+
+  res.json({
+    success: true,
+    mode: active.mode,
+    conversationId: result.data.conversationId,
+    conversationMode: result.data.mode || 'AI',
+    reply: result.data.reply ?? null,
+    handoff: Boolean(result.data.handoff)
+  });
+});
+
+app.get('/api/tenant/shotora/usage', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const active = getActiveShotoraCreds();
+  const month = typeof req.query.month === 'string' && /^\d{4}-\d{2}$/.test(req.query.month) ? req.query.month : '';
+  const result = await shotoraRequest(`/v1/partner/usage${month ? `?month=${encodeURIComponent(month)}` : ''}`);
+  if (!result.ok) {
+    res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
+      success: false,
+      mode: active.mode,
+      message: result.data?.message || `Unable to fetch Shotora AI usage (HTTP ${result.status}).`
+    });
+    return;
+  }
+  res.json({ success: true, mode: active.mode, usage: result.data });
+});
+
+app.get('/api/tenant/shotora/events', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const events = await tenantStore.listRecords(req.company!.id, 'shotora_event');
+    res.json({ success: true, events });
+  } catch (err) {
+    console.error('[Shotora] GET events error:', err);
+    res.status(500).json({ success: false, message: 'Unable to load webhook events.' });
+  }
+});
+
+// Public Shotora AI Webhook Receiver (§6)
+app.post('/api/webhooks/shotora', async (req: Request & { rawBody?: string }, res: Response): Promise<void> => {
+  const sigHeader = String(req.headers['x-shotora-signature'] || '');
+  const eventHeader = String(req.headers['x-shotora-event'] || '');
+  const rawBody = req.rawBody || JSON.stringify(req.body || {});
+  const cfg = getShotoraConfig();
+  const secretsToTry = [
+    cfg.mode === 'live' ? cfg.liveWebhookSecret : cfg.testWebhookSecret,
+    cfg.mode === 'live' ? cfg.testWebhookSecret : cfg.liveWebhookSecret
+  ].filter(Boolean);
+
+  if (secretsToTry.length > 0) {
+    const valid = secretsToTry.some((sec) => verifyShotoraSignature(rawBody, sigHeader, sec));
+    if (!valid) {
+      res.status(401).json({ success: false, message: 'Invalid Shotora webhook signature.' });
+      return;
+    }
+  }
+
+  const evt = req.body || {};
+  const evtId = String(evt.id || `evt_${Date.now()}`);
+  const evtType = String(evt.type || eventHeader || 'unknown');
+
+  if (seenShotoraWebhookIds.has(evtId)) {
+    res.status(200).json({ received: true, duplicate: true });
+    return;
+  }
+  seenShotoraWebhookIds.add(evtId);
+  if (seenShotoraWebhookIds.size > 2000) {
+    const first = seenShotoraWebhookIds.values().next().value;
+    if (first) seenShotoraWebhookIds.delete(first);
+  }
+
+  // Reply 2xx quickly per Shotora §6 delivery requirements, then process asynchronously
+  res.status(200).json({ received: true, id: evtId });
+
+  setImmediate(async () => {
+    try {
+      const vendorRef = String(evt.data?.vendorRef || '');
+      let targetCompanyId: string | null = null;
+      if (vendorRef) {
+        const allCompanies = await companyStore.listAllCompanies();
+        for (const c of allCompanies) {
+          if (makeShotoraVendorRef(c.id) === vendorRef) {
+            targetCompanyId = c.id;
+            break;
+          }
+          const vendors = await tenantStore.listRecords(c.id, 'shotora_vendor');
+          if (vendors.some((v) => v.data.vendorRef === vendorRef)) {
+            targetCompanyId = c.id;
+            break;
+          }
+        }
+      }
+
+      if (targetCompanyId) {
+        await tenantStore.createRecord(targetCompanyId, 'shotora_event', {
+          eventId: evtId,
+          type: evtType,
+          vendorRef,
+          businessId: String(evt.data?.businessId || ''),
+          conversationId: String(evt.data?.conversationId || ''),
+          reason: String(evt.data?.reason || ''),
+          messageRole: String(evt.data?.message?.role || ''),
+          messageText: String(evt.data?.message?.text || ''),
+          agentName: String(evt.data?.message?.agentName || ''),
+          createdAt: String(evt.createdAt || new Date().toISOString())
+        });
+
+        if (evtType === 'conversation.handoff' || evtType === 'call.callback_needed') {
+          await tenantStore.createRecord(targetCompanyId, 'enquiry', {
+            customerName: evt.data?.message?.agentName || 'Shotora AI Customer',
+            channel: evtType === 'call.callback_needed' ? 'Phone' : 'Web Chat',
+            subject: evtType === 'call.callback_needed'
+              ? `Callback Needed (${evt.data?.reason || 'Phone call'})`
+              : `AI Handoff Requested (${evt.data?.reason || 'Human agent needed'})`,
+            status: 'Open',
+            priority: 'High',
+            assignedTo: 'Support Desk',
+            receivedAt: new Date().toISOString()
+          });
+        }
+      } else if (evtType === 'ping') {
+        await adminStore.logAudit({
+          actorType: 'system',
+          actorEmail: 'shotora-webhook',
+          action: 'SHOTORA_WEBHOOK_PING',
+          target: evtId,
+          details: { createdAt: evt.createdAt },
+          ipAddress: 'webhook'
+        });
+      }
+    } catch (err) {
+      console.error('[Shotora] Async webhook processing error:', err);
+    }
+  });
+});
+
 // Public Site Config (live logo, site contents & active packages)
 app.get('/api/public/site-config', async (_req: Request, res: Response) => {
   try {
@@ -2792,6 +3292,7 @@ async function startServer() {
   logStartupConfig();
   await initDatabase();
   await loadSmtpFromDb();
+  await loadShotoraConfigFromDb();
   await adminStore.bootstrapDefaults();
   app.listen(PORT, () => {
     log.info(`Listening on http://0.0.0.0:${PORT} (storage: ${isPostgresActive() ? 'PostgreSQL' : 'JSON files'})`);

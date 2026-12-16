@@ -46,6 +46,7 @@ import { RecruitmentKymHub, MyKymPortal } from '../components/tenant/Recruitment
 import { CrmCommissionHub } from '../components/tenant/CrmCommissionHub';
 import { BrandTrainingHub } from '../components/tenant/BrandTrainingHub';
 import { InventoryMovementHub } from '../components/tenant/InventoryMovementHub';
+import { ShotoraAiHub } from '../components/tenant/ShotoraAiHub';
 
 type NavView = 'overview' | ModuleId;
 
@@ -152,6 +153,7 @@ export const DashboardPage: React.FC = () => {
   const [trainingModalTrigger, setTrainingModalTrigger] = useState(0);
   const [crmModalTrigger, setCrmModalTrigger] = useState(0);
   const [stockModalTrigger, setStockModalTrigger] = useState(0);
+  const [shotoraModalTrigger, setShotoraModalTrigger] = useState(0);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showStatusInfo, setShowStatusInfo] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'growth' | 'scale' | 'enterprise'>('scale');
@@ -216,6 +218,10 @@ export const DashboardPage: React.FC = () => {
     }
     if (activeView === 'inventory-movement') {
       setStockModalTrigger((n) => n + 1);
+      return;
+    }
+    if (activeView === 'shotora-ai') {
+      setShotoraModalTrigger((n) => n + 1);
       return;
     }
     setCreateTarget(target);
@@ -1533,38 +1539,20 @@ export const DashboardPage: React.FC = () => {
 
                   {/* VIEW 6: SHOTORA-AI CALL CENTER */}
                   {activeView === 'shotora-ai' && (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                      {[
-                        {
-                          icon: <Phone className="w-6 h-6 text-[#2563eb]" />,
-                          label: 'Assigned Phone Number',
-                          value: company.workspace.shotoraChannels.phoneNumber
-                        },
-                        {
-                          icon: <MessageSquare className="w-6 h-6 text-emerald-600" />,
-                          label: 'WhatsApp Business AI',
-                          value: company.workspace.shotoraChannels.whatsappLine
-                        },
-                        {
-                          icon: <Globe className="w-6 h-6 text-sky-600" />,
-                          label: 'Website AI Chat Widget',
-                          value: `${company.workspace.shotoraChannels.webChatStatus} (${company.workspace.shotoraChannels.avgResponseSec}s avg)`
+                    <ShotoraAiHub
+                      channels={company.workspace.shotoraChannels}
+                      companyName={company.companyName}
+                      industry={company.industry || ''}
+                      openConfigTrigger={shotoraModalTrigger}
+                      onUpdateChannels={async (patch) => {
+                        const res = await mutateWorkspace('shotora-ai', patch);
+                        if (res.ok) {
+                          showNotice('ShotoraAI channel lines updated.');
+                        } else {
+                          showNotice(res.message || 'Failed to update ShotoraAI channels.', 'error');
                         }
-                      ].map((ch, idx) => (
-                        <motion.div
-                          key={ch.label}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: idx * 0.08 }}
-                          whileHover={{ y: -3 }}
-                          className="p-6 rounded-2xl bg-[#f1f5f9] border border-slate-200/60 space-y-2"
-                        >
-                          {ch.icon}
-                          <div className="text-[11px] font-bold uppercase text-slate-400">{ch.label}</div>
-                          <div className="text-base font-bold text-slate-800">{ch.value}</div>
-                        </motion.div>
-                      ))}
-                    </div>
+                      }}
+                    />
                   )}
                 </section>
               )}

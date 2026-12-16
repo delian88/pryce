@@ -26,7 +26,9 @@ export const RECORD_KINDS = [
   'training_course',
   'training_attempt',
   'stock_item',
-  'stock_movement'
+  'stock_movement',
+  'shotora_vendor',
+  'shotora_event'
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -53,7 +55,9 @@ export const REQUIRED_FIELDS: Record<RecordKind, string[]> = {
   training_course: ['title'],
   training_attempt: ['courseId', 'learnerName'],
   stock_item: ['product'],
-  stock_movement: ['product', 'type', 'quantity']
+  stock_movement: ['product', 'type', 'quantity'],
+  shotora_vendor: ['vendorRef'],
+  shotora_event: ['type']
 };
 
 export const PERMISSIONS = [
@@ -152,7 +156,9 @@ export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: strin
   training_course: { read: ['Manage marketers', 'Manage campaigns', 'View dashboard'], write: ['Manage marketers', 'Manage settings'] },
   training_attempt: { read: ['Manage marketers', 'View dashboard', 'View reports'], write: ['View dashboard', 'Manage marketers'] },
   stock_item: { read: ['Manage inventory', 'Manage orders', 'View dashboard', 'View reports'], write: ['Manage inventory'] },
-  stock_movement: { read: ['Manage inventory', 'Manage orders', 'View dashboard', 'View reports'], write: ['Manage inventory'] }
+  stock_movement: { read: ['Manage inventory', 'Manage orders', 'View dashboard', 'View reports'], write: ['Manage inventory'] },
+  shotora_vendor: { read: ['Handle enquiries', 'Manage settings', 'View dashboard'], write: ['Handle enquiries', 'Manage settings'] },
+  shotora_event: { read: ['Handle enquiries', 'View dashboard'], write: ['Handle enquiries'] }
 };
 
 export interface EmployeeContext {
