@@ -2178,6 +2178,131 @@ app.post('/api/tenant/training/seed-starter', requireAuth, requirePermission('Ma
   }
 });
 
+// ---------------------------------------------------------------------------
+// Stock, Inventory & Product Movement Audit Trail API
+// ---------------------------------------------------------------------------
+app.post('/api/tenant/inventory/items/:id/move', requireAuth, requirePermission('Manage inventory'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const id = String(req.params.id);
+    const { type, quantity, marketerName = '', toLocation = '', note = '' } = req.body || {};
+    const qty = Math.max(1, Math.floor(Number(quantity) || 0));
+    if (!['restock', 'allocate', 'return', 'sale', 'damaged', 'transfer'].includes(String(type))) {
+      res.status(400).json({ success: false, message: 'Invalid movement type.' });
+      return;
+    }
+
+    const items = await tenantStore.listRecords(req.company!.id, 'stock_item');
+    const item = items.find((i) => i.id === id);
+    if (!item) {
+      res.status(404).json({ success: false, message: 'Stock item not found.' });
+      return;
+    }
+
+    const d = item.data;
+    let warehouseStock = Number(d.warehouseStock) || 0;
+    let allocated = Number(d.allocatedToMarketers) || 0;
+    const reorderLevel = Number(d.reorderLevel ?? 20);
+    let fromLabel = String(d.warehouse || 'Main Warehouse');
+    let toLabel = String(toLocation || marketerName || 'Customer');
+    let movementLabel = 'Adjustment';
+
+    if (type === 'restock') {
+      warehouseStock += qty;
+      fromLabel = String(d.supplier || 'Supplier');
+      toLabel = String(d.warehouse || 'Main Warehouse');
+      movementLabel = 'Restock (In)';
+    } else if (type === 'allocate') {
+      if (qty > warehouseStock) {
+        res.status(400).json({ success: false, message: `Only ${warehouseStock} units available in warehouse.` });
+        return;
+      }
+      warehouseStock -= qty;
+      allocated += qty;
+      toLabel = String(marketerName || 'Field Marketer');
+      movementLabel = 'Allocated to Marketer';
+    } else if (type === 'return') {
+      if (qty > allocated) {
+        res.status(400).json({ success: false, message: `Only ${allocated} allocated units available to return.` });
+        return;
+      }
+      allocated -= qty;
+      warehouseStock += qty;
+      fromLabel = String(marketerName || 'Field Marketer');
+      toLabel = String(d.warehouse || 'Main Warehouse');
+      movementLabel = 'Marketer Return';
+    } else if (type === 'sale') {
+      if (marketerName && allocated >= qty) {
+        allocated -= qty;
+        fromLabel = String(marketerName);
+      } else if (warehouseStock >= qty) {
+        warehouseStock -= qty;
+      } else {
+        res.status(400).json({ success: false, message: 'Insufficient stock to record this dispatch/sale.' });
+        return;
+      }
+      toLabel = String(toLocation || 'Customer Sale');
+      movementLabel = 'Field Sale (Out)';
+    } else if (type === 'damaged') {
+      warehouseStock = Math.max(0, warehouseStock - qty);
+      toLabel = 'Write-Off / Damaged';
+      movementLabel = 'Damaged / Adjustment';
+    } else if (type === 'transfer') {
+      if (qty > warehouseStock) {
+        res.status(400).json({ success: false, message: `Only ${warehouseStock} units available to transfer.` });
+        return;
+      }
+      toLabel = String(toLocation || 'Secondary Branch');
+      movementLabel = 'Branch Transfer';
+    }
+
+    const nextStatus =
+      warehouseStock <= 0 ? 'Out of Stock' : warehouseStock <= reorderLevel ? 'Low Stock' : 'Healthy';
+
+    const updatedItem = await tenantStore.updateRecord(req.company!.id, 'stock_item', id, {
+      ...d,
+      warehouseStock,
+      allocatedToMarketers: allocated,
+      status: nextStatus
+    });
+
+    const movement = await tenantStore.createRecord(req.company!.id, 'stock_movement', {
+      itemId: id,
+      sku: String(d.sku || ''),
+      product: String(d.product || ''),
+      type: movementLabel,
+      quantity: qty,
+      unitPrice: Number(d.unitPrice) || 0,
+      value: qty * (Number(d.unitPrice) || 0),
+      marketerName: String(marketerName || '').trim(),
+      fromLocation: fromLabel,
+      toLocation: toLabel,
+      note: String(note || '').trim(),
+      reference: `MOV-${Date.now().toString().slice(-6)}`,
+      recordedBy: req.employee?.email || req.company!.email,
+      movedAt: new Date().toISOString()
+    });
+
+    await adminStore.logAudit({
+      actorType: 'company',
+      actorEmail: req.employee?.email || req.company!.email,
+      action: 'STOCK_MOVEMENT_RECORDED',
+      target: `${d.product} (${movementLabel} × ${qty})`,
+      details: { sku: d.sku, warehouseStock, allocatedToMarketers: allocated, fromLabel, toLabel },
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({
+      success: true,
+      item: updatedItem,
+      movement,
+      message: `${movementLabel} (${qty} units of ${d.product}) recorded.`
+    });
+  } catch (err) {
+    console.error('[StockMove] Error:', err);
+    res.status(500).json({ success: false, message: 'Unable to record stock movement.' });
+  }
+});
+
 // Public Site Config (live logo, site contents & active packages)
 app.get('/api/public/site-config', async (_req: Request, res: Response) => {
   try {

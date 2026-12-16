@@ -45,6 +45,7 @@ import { RolesUsersHub } from '../components/tenant/RolesUsersHub';
 import { RecruitmentKymHub, MyKymPortal } from '../components/tenant/RecruitmentKymHub';
 import { CrmCommissionHub } from '../components/tenant/CrmCommissionHub';
 import { BrandTrainingHub } from '../components/tenant/BrandTrainingHub';
+import { InventoryMovementHub } from '../components/tenant/InventoryMovementHub';
 
 type NavView = 'overview' | ModuleId;
 
@@ -149,6 +150,7 @@ export const DashboardPage: React.FC = () => {
   const [recruitModalTrigger, setRecruitModalTrigger] = useState(0);
   const [trainingModalTrigger, setTrainingModalTrigger] = useState(0);
   const [crmModalTrigger, setCrmModalTrigger] = useState(0);
+  const [stockModalTrigger, setStockModalTrigger] = useState(0);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showStatusInfo, setShowStatusInfo] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'growth' | 'scale' | 'enterprise'>('scale');
@@ -204,6 +206,10 @@ export const DashboardPage: React.FC = () => {
     }
     if (activeView === 'crm-erp') {
       setCrmModalTrigger((n) => n + 1);
+      return;
+    }
+    if (activeView === 'inventory-movement') {
+      setStockModalTrigger((n) => n + 1);
       return;
     }
     setCreateTarget(target);
@@ -1448,51 +1454,50 @@ export const DashboardPage: React.FC = () => {
 
                   {/* VIEW 5: STOCK & MOVEMENT */}
                   {activeView === 'inventory-movement' && (
-                    <div className="overflow-x-auto">
-                      {filteredInventory.length === 0 ? (
-                        <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-3 bg-slate-50/50">
-                          <p className="text-sm font-semibold text-slate-700">No inventory SKUs logged yet.</p>
-                          <button
-                            onClick={openCreateForCurrentView}
-                            className="inline-flex items-center space-x-1.5 bg-[#2563eb] text-white font-bold text-xs px-5 py-2.5 rounded-full shadow-sm"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add Product Stock</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <table className="w-full text-left border-collapse min-w-[580px]">
-                          <thead>
-                            <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                              <th className="py-3 px-4">SKU</th>
-                              <th className="py-3 px-4">Product</th>
-                              <th className="py-3 px-4">Warehouse Stock</th>
-                              <th className="py-3 px-4">Allocated to Marketers</th>
-                              <th className="py-3 px-4 text-right">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                            {filteredInventory.map((i) => (
-                              <tr key={i.id} className="hover:bg-[#eef4ff] transition-colors">
-                                <td className="py-3.5 px-4 font-mono text-xs text-[#2563eb]">{i.sku}</td>
-                                <td className="py-3.5 px-4 font-bold text-slate-800">{i.product}</td>
-                                <td className="py-3.5 px-4 text-slate-700 font-semibold">{i.warehouseStock} units</td>
-                                <td className="py-3.5 px-4 text-slate-500">{i.allocatedToMarketers} units</td>
-                                <td className="py-3.5 px-4 text-right">
-                                  <span
-                                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                                      i.status === 'Healthy'
-                                        ? 'bg-emerald-50 text-emerald-700'
-                                        : 'bg-rose-50 text-rose-700'
-                                    }`}
-                                  >
-                                    {i.status}
-                                  </span>
-                                </td>
+                    <div className="space-y-6">
+                      <InventoryMovementHub
+                        legacyMarketers={marketerNames}
+                        searchQuery={searchQuery}
+                        openCreateTrigger={stockModalTrigger}
+                      />
+                      {filteredInventory.length > 0 && (
+                        <div className="overflow-x-auto pt-4 border-t border-slate-100">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
+                            Quick Stock Entries
+                          </div>
+                          <table className="w-full text-left border-collapse min-w-[580px]">
+                            <thead>
+                              <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                <th className="py-3 px-4">SKU</th>
+                                <th className="py-3 px-4">Product</th>
+                                <th className="py-3 px-4">Warehouse Stock</th>
+                                <th className="py-3 px-4">Allocated to Marketers</th>
+                                <th className="py-3 px-4 text-right">Status</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                              {filteredInventory.map((i) => (
+                                <tr key={i.id} className="hover:bg-[#eef4ff] transition-colors">
+                                  <td className="py-3.5 px-4 font-mono text-xs text-[#2563eb]">{i.sku}</td>
+                                  <td className="py-3.5 px-4 font-bold text-slate-800">{i.product}</td>
+                                  <td className="py-3.5 px-4 text-slate-700 font-semibold">{i.warehouseStock} units</td>
+                                  <td className="py-3.5 px-4 text-slate-500">{i.allocatedToMarketers} units</td>
+                                  <td className="py-3.5 px-4 text-right">
+                                    <span
+                                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                                        i.status === 'Healthy'
+                                          ? 'bg-emerald-50 text-emerald-700'
+                                          : 'bg-rose-50 text-rose-700'
+                                      }`}
+                                    >
+                                      {i.status}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       )}
                     </div>
                   )}

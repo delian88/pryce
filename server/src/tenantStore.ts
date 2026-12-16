@@ -24,7 +24,9 @@ export const RECORD_KINDS = [
   'crm_deal',
   'commission',
   'training_course',
-  'training_attempt'
+  'training_attempt',
+  'stock_item',
+  'stock_movement'
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -49,7 +51,9 @@ export const REQUIRED_FIELDS: Record<RecordKind, string[]> = {
   crm_deal: ['clientName'],
   commission: ['marketerName', 'amount'],
   training_course: ['title'],
-  training_attempt: ['courseId', 'learnerName']
+  training_attempt: ['courseId', 'learnerName'],
+  stock_item: ['product'],
+  stock_movement: ['product', 'type', 'quantity']
 };
 
 export const PERMISSIONS = [
@@ -146,7 +150,9 @@ export const KIND_PERMISSIONS: Record<RecordKind, { read: string[]; write: strin
   crm_deal: { read: ['Manage CRM & leads', 'Manage sales', 'View dashboard', 'View reports'], write: ['Manage CRM & leads', 'Manage sales'] },
   commission: { read: ['Manage CRM & leads', 'Manage sales', 'Manage billing', 'View reports'], write: ['Manage CRM & leads', 'Manage billing'] },
   training_course: { read: ['Manage marketers', 'Manage campaigns', 'View dashboard'], write: ['Manage marketers', 'Manage settings'] },
-  training_attempt: { read: ['Manage marketers', 'View dashboard', 'View reports'], write: ['View dashboard', 'Manage marketers'] }
+  training_attempt: { read: ['Manage marketers', 'View dashboard', 'View reports'], write: ['View dashboard', 'Manage marketers'] },
+  stock_item: { read: ['Manage inventory', 'Manage orders', 'View dashboard', 'View reports'], write: ['Manage inventory'] },
+  stock_movement: { read: ['Manage inventory', 'Manage orders', 'View dashboard', 'View reports'], write: ['Manage inventory'] }
 };
 
 export interface EmployeeContext {
@@ -544,6 +550,7 @@ export class TenantStore {
     const socialPosts = by('social_post');
     const socialInbox = by('social_inbox');
     const crmDeals = by('crm_deal');
+    const stockItems = by('stock_item');
     const ws = company.workspace;
 
     const dateOf = (r: TenantRecord) => {
@@ -607,9 +614,21 @@ export class TenantStore {
       }))
     };
 
-    const inventoryValue = ws.inventory.reduce((s, i) => s + (i.warehouseStock || 0) * (i.unitPrice || 0), 0);
-    const allocatedValue = ws.inventory.reduce((s, i) => s + (i.allocatedToMarketers || 0) * (i.unitPrice || 0), 0);
-    const lowStock = ws.inventory.filter((i) => i.status === 'Low Stock');
+    const inventoryValue =
+      ws.inventory.reduce((s, i) => s + (i.warehouseStock || 0) * (i.unitPrice || 0), 0) +
+      stockItems.reduce((s, r) => s + num(r.data.warehouseStock) * num(r.data.unitPrice), 0);
+    const allocatedValue =
+      ws.inventory.reduce((s, i) => s + (i.allocatedToMarketers || 0) * (i.unitPrice || 0), 0) +
+      stockItems.reduce((s, r) => s + num(r.data.allocatedToMarketers) * num(r.data.unitPrice), 0);
+    const lowStockLegacy = ws.inventory.filter((i) => i.status === 'Low Stock').map((i) => i.product);
+    const lowStockNew = stockItems
+      .filter((r) => ['Low Stock', 'Out of Stock'].includes(str(r.data.status)))
+      .map((r) => str(r.data.product));
+    const lowStockNames = [...lowStockLegacy, ...lowStockNew];
+    const totalInventoryItems = ws.inventory.length + stockItems.length;
+    const totalInventoryUnits =
+      ws.inventory.reduce((s, i) => s + (i.warehouseStock || 0), 0) +
+      stockItems.reduce((s, r) => s + num(r.data.warehouseStock), 0);
 
     const pendingOrders = orders.filter((r) => ['Pending', 'Processing'].includes(str(r.data.status) || 'Pending'));
     const openEnquiries = enquiries.filter((r) => (str(r.data.status) || 'Open') !== 'Resolved');
@@ -698,12 +717,12 @@ export class TenantStore {
         link: '/dashboard/tasks'
       });
     }
-    if (lowStock.length) {
+    if (lowStockNames.length) {
       notifications.push({
         id: 'stock',
         severity: 'warning',
-        title: `${lowStock.length} item(s) low on stock`,
-        detail: lowStock.slice(0, 3).map((i) => i.product).join(', '),
+        title: `${lowStockNames.length} item(s) low on stock`,
+        detail: lowStockNames.slice(0, 3).join(', '),
         link: '/dashboard/inventory-movement'
       });
     }
@@ -785,9 +804,9 @@ export class TenantStore {
       inventory: {
         valuation: inventoryValue,
         allocatedValue,
-        items: ws.inventory.length,
-        units: ws.inventory.reduce((s, i) => s + (i.warehouseStock || 0), 0),
-        lowStock: lowStock.length
+        items: totalInventoryItems,
+        units: totalInventoryUnits,
+        lowStock: lowStockNames.length
       },
       orders: {
         pendingCount: pendingOrders.length,
@@ -808,7 +827,7 @@ export class TenantStore {
           marketers: ws.marketers.length,
           leads: ws.leads.length,
           campaigns: totalCampaigns,
-          inventoryItems: ws.inventory.length,
+          inventoryItems: totalInventoryItems,
           employees: by('employee').length,
           branches: by('branch').length
         }
